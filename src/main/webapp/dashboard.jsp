@@ -48,6 +48,16 @@
     <title>Portafolio &bull; Arquitectura de Software | <%= nombreAlumna %></title>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <!-- PDF.js para visualización de PDF con zoom y navegación multipágina -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    </script>
+    <!-- JSZip y docx-preview para visualización interactiva de documentos Word (.docx) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.3/dist/docx-preview.min.js"></script>
     <script>
         /* Aplicación ultra rápida de tema antes del render para evitar parpadeo */
         (function() {
@@ -388,7 +398,21 @@
         .modal-dialog { background: rgba(18,6,36,.96); border: 1.5px solid #d884ff; border-radius: 26px; padding: 28px; width: 100%; max-width: 1050px; box-shadow: 0 0 60px rgba(216,132,255,.45); }
         .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid rgba(216,132,255,.25); padding-bottom: 12px; }
         .modal-title  { font-size: 16px; font-weight: 900; color: #00f3ff; font-family: 'Fira Code', monospace; }
-        .modal-close  { background: rgba(255,0,80,.2); border: 1px solid #ff0055; color: #ff6688; padding: 7px 14px; border-radius: 9px; cursor: pointer; font-weight: 800; font-size: 12.5px; }
+        .modal-close  { background: rgba(255,0,80,.2); border: 1px solid #ff0055; color: #ff6688; padding: 7px 14px; border-radius: 9px; cursor: pointer; font-weight: 800; font-size: 12.5px; transition: .2s; }
+        .modal-close:hover { background: #ff0055; color: #fff; box-shadow: 0 0 16px #ff0055; }
+
+        /* ── ESTILOS DEL VISOR MULTIFORMATO (PDF, WORD, IMÁGENES) ── */
+        @keyframes spinLoader { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes bounceFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        .docx-wrapper { background: #1e1e28 !important; padding: 24px 12px !important; }
+        .docx-wrapper > section.docx { background: #ffffff !important; color: #111111 !important; box-shadow: 0 10px 40px rgba(0,0,0,0.6) !important; margin: 0 auto 20px !important; max-width: 850px !important; border-radius: 4px !important; }
+        #pdfCanvasContainer canvas { margin: 10px auto; box-shadow: 0 8px 30px rgba(0,0,0,0.6); border-radius: 4px; display: block; max-width: 100%; }
+        @media (max-width: 768px) {
+            #pdfModal .modal-dialog { width: 98% !important; height: 96vh !important; padding: 12px !important; border-radius: 16px !important; }
+            #viewerToolbar { flex-direction: column !important; align-items: stretch !important; gap: 6px !important; }
+            #pdfControls, #zoomControls, #extraControls { justify-content: center !important; }
+            #pdfTitle { max-width: 220px !important; }
+        }
 
         /* ── FLOR-CHAN ANIME MASCOT ── */
         #cyberCatContainer { 
@@ -1125,17 +1149,17 @@
                     String urlVer  = ctx + "/archivos/ver/" + arc.getId();
                     String safeTitulo = arc.getTitulo() != null ? arc.getTitulo().replace("'", "\\'").replace("\"", "&quot;") : "Material";
                     String safeNombre = arc.getNombreArchivo() != null ? arc.getNombreArchivo().replace("'", "\\'").replace("\"", "&quot;") : "";
-                    String tipoDoc = arc.esPdf() ? "pdf" : (arc.esWord() ? "word" : "doc");
+                    String tipoDoc = arc.getTipoVisualizador();
+                    String etiquetaVer = arc.getEtiquetaBotonVer();
+                    String iconoVer = arc.getIconoTipo();
                 %>
                     <div class="doc-card" id="doc-card-<%= arc.getId() %>">
                         <div class="doc-title"><%= arc.getTitulo() %></div>
                         <div class="doc-desc"><%= arc.getDescripcion() %></div>
                         <div class="doc-actions">
                             <a href="<%= urlDown %>" class="btn-down" target="_blank" title="Descargar archivo a tu equipo">&#128229; Descargar</a>
-                            <% if (arc.esVisualizable()) { %>
-                            <button type="button" class="btn-view" onclick="openDocModal('<%= urlVer %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>')" title="Ver en visor integrado">&#128065;&#65039; Ver <%= arc.esPdf() ? "PDF" : (arc.esWord() ? "Word" : "Doc") %></button>
-                            <a href="<%= urlVer %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pantalla completa directa">&#8599;&#65039; Pantalla Completa</a>
-                            <% } %>
+                            <button type="button" class="btn-view" onclick="openDocModal('<%= urlVer %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
+                            <a href="<%= urlVer %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
                             <button type="button" class="btn-del" onclick="abrirConfirmarEliminar(<%= arc.getId() %>, '<%= safeTitulo %>', <%= s %>, <%= esAdmin %>)" title="Eliminar este archivo">&#128465;&#65039; Eliminar</button>
                         </div>
                     </div>
@@ -1154,17 +1178,17 @@
                     String urlVer  = ctx + "/archivos/ver/" + arc.getId();
                     String safeTitulo = arc.getTitulo() != null ? arc.getTitulo().replace("'", "\\'").replace("\"", "&quot;") : "Tarea";
                     String safeNombre = arc.getNombreArchivo() != null ? arc.getNombreArchivo().replace("'", "\\'").replace("\"", "&quot;") : "";
-                    String tipoDoc = arc.esPdf() ? "pdf" : (arc.esWord() ? "word" : "doc");
+                    String tipoDoc = arc.getTipoVisualizador();
+                    String etiquetaVer = arc.getEtiquetaBotonVer();
+                    String iconoVer = arc.getIconoTipo();
                 %>
                     <div class="doc-card" id="doc-card-<%= arc.getId() %>" style="border-color:rgba(255,0,127,.35);">
                         <div class="doc-title" style="color:#ff80bf;"><%= arc.getTitulo() %></div>
                         <div class="doc-desc"><%= arc.getDescripcion() %></div>
                         <div class="doc-actions">
-                            <a href="<%= urlDown %>" class="btn-down" style="border-color:#ff007f;color:#ff66b2;" target="_blank" title="Descargar tarea a tu equipo">&#128229; Descargar Tarea</a>
-                            <% if (arc.esVisualizable()) { %>
-                            <button type="button" class="btn-view" style="border-color:#ff007f;color:#ff80df;" onclick="openDocModal('<%= urlVer %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>')" title="Ver en visor integrado">&#128065;&#65039; Ver <%= arc.esPdf() ? "PDF" : (arc.esWord() ? "Word" : "Doc") %></button>
-                            <a href="<%= urlVer %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pantalla completa directa">&#8599;&#65039; Pantalla Completa</a>
-                            <% } %>
+                            <a href="<%= urlDown %>" class="btn-down" style="border-color:#ff007f;color:#ff66b2;" target="_blank" title="Descargar tarea a tu equipo">&#128229; Descargar</a>
+                            <button type="button" class="btn-view" style="border-color:#ff007f;color:#ff80df;" onclick="openDocModal('<%= urlVer %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
+                            <a href="<%= urlVer %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
                             <button type="button" class="btn-del" onclick="abrirConfirmarEliminar(<%= arc.getId() %>, '<%= safeTitulo %>', <%= s %>, <%= esAdmin %>)" title="Eliminar esta tarea">&#128465;&#65039; Eliminar</button>
                         </div>
                     </div>
@@ -1391,35 +1415,139 @@
     </div>
 </div>
 
-<%-- ═══ MODAL VISOR PDF Y DOCUMENTOS MEJORADO ═════════════ --%>
-<div id="pdfModal" class="cyber-modal" style="display:none;">
-    <div class="modal-dialog" style="max-width:1150px; width:95%; height:90vh; display:flex; flex-direction:column; padding:22px; border: 1.5px solid #00f3ff; box-shadow: 0 0 50px rgba(0,243,255,0.4);">
-        <div class="modal-header" style="margin-bottom:12px; padding-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <span style="font-size:22px;">&#128196;</span>
-                <div>
-                    <div class="modal-title" id="pdfTitle" style="color:#00f3ff; font-size:15px; font-weight:800; max-width:550px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">DOCUMENTO ACADÉMICO</div>
-                    <div style="font-family:'Fira Code',monospace; font-size:10px; color:#d884ff;">VISOR DE ALTA RESOLUCIÓN // ARQUITECTURA DE SOFTWARE</div>
+<%-- ═══ MODAL VISOR MULTIFORMATO INTELIGENTE (PDF, WORD, IMÁGENES, AUDIO, TEXTO) ═════════════ --%>
+<div id="pdfModal" class="cyber-modal" style="display:none;" onclick="if(event.target===this) closeDocModal();">
+    <div class="modal-dialog" style="max-width:1200px; width:96%; height:92vh; display:flex; flex-direction:column; padding:18px 22px; border: 1.5px solid var(--accent-cyan); box-shadow: 0 0 55px rgba(0,243,255,0.45); border-radius:24px; background:var(--bg-surface-solid);">
+        
+        <!-- HEADER DEL MODAL -->
+        <div class="modal-header" style="margin-bottom:10px; padding-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(216,132,255,0.25);">
+            <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                <span id="viewerTypeIcon" style="font-size:26px;">&#128196;</span>
+                <div style="min-width:0;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span id="viewerTypeBadge" style="font-family:'Fira Code',monospace; font-size:10px; padding:2px 8px; border-radius:6px; background:rgba(0,243,255,0.2); border:1px solid #00f3ff; color:#00f3ff; font-weight:800;">PDF</span>
+                        <div class="modal-title" id="pdfTitle" style="color:var(--text-primary); font-size:15px; font-weight:800; max-width:550px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">DOCUMENTO ACADÉMICO</div>
+                    </div>
+                    <div id="pdfSubtitle" style="font-family:'Fira Code',monospace; font-size:10.5px; color:#d884ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">VISOR MULTIFORMATO UPLA 2026 // ARQUITECTURA DE SOFTWARE</div>
                 </div>
             </div>
-            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                <a id="modalFullscreenBtn" href="#" target="_blank" class="btn-down" style="border-color:#00f3ff; color:#00f3ff; padding:8px 14px; font-size:11px;" title="Abrir en pestaña nueva">
-                    &#8599;&#65039; PANTALLA COMPLETA
+            
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <a id="modalFullscreenBtn" href="#" target="_blank" class="btn-down" style="border-color:#00f3ff; color:#00f3ff; padding:7px 12px; font-size:11px;" title="Abrir en pestaña nueva">
+                    &#8599;&#65039; PESTAÑA NUEVA
                 </a>
-                <a id="modalDownloadBtn" href="#" target="_blank" class="btn-down" style="padding:8px 14px; font-size:11px;" title="Descargar fichero">
+                <a id="modalDownloadBtn" href="#" class="btn-down" style="padding:7px 12px; font-size:11px;" title="Descargar fichero directamente">
                     &#128229; DESCARGAR
                 </a>
-                <button type="button" class="modal-close" onclick="closeDocModal()">
+                <button type="button" class="modal-close" onclick="closeDocModal()" title="Cerrar visor [ESC]">
                     &#10005; CERRAR [ESC]
                 </button>
             </div>
         </div>
-        <div style="flex:1; position:relative; background:#070210; border-radius:14px; overflow:hidden; border:1px solid rgba(216,132,255,0.3); display:flex; flex-direction:column;">
-            <iframe id="pdfFrame" src="" style="flex:1; width:100%; height:100%; border:none; background:#ffffff;"></iframe>
+
+        <!-- BARRA DE HERRAMIENTAS INTERACTIVA (PÁGINAS, ZOOM, AJUSTE, GIRO) -->
+        <div id="viewerToolbar" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.04); border:1px solid rgba(216,132,255,0.2); border-radius:12px; padding:6px 14px; margin-bottom:10px; font-family:'Fira Code',monospace; font-size:11px; flex-wrap:wrap; gap:8px;">
+            
+            <!-- CONTROLES ESPECÍFICOS DE PDF (PÁGINAS) -->
+            <div id="pdfControls" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button type="button" onclick="pdfPrevPage()" class="btn-view" style="padding:4px 9px; font-size:11px;" title="Página anterior">&larr; Anterior</button>
+                <span style="color:#d884ff;">Pág <input type="number" id="pdfPageNum" value="1" min="1" style="width:44px; background:rgba(0,0,0,0.5); border:1px solid #00f3ff; color:#fff; text-align:center; border-radius:6px; font-family:'Fira Code',monospace; font-size:11px; padding:2px;" onchange="pdfGoToPage(this.value)"> de <span id="pdfPageCount">1</span></span>
+                <button type="button" onclick="pdfNextPage()" class="btn-view" style="padding:4px 9px; font-size:11px;" title="Página siguiente">Siguiente &rarr;</button>
+            </div>
+
+            <!-- CONTROLES UNIVERSALES DE ZOOM -->
+            <div id="zoomControls" style="display:flex; align-items:center; gap:6px;">
+                <button type="button" onclick="viewerZoomOut()" class="btn-down" style="padding:4px 9px; font-size:12px; font-weight:900;" title="Reducir zoom (&minus;)">-</button>
+                <span id="viewerZoomLabel" style="color:#00f3ff; font-weight:800; min-width:48px; text-align:center;">100%</span>
+                <button type="button" onclick="viewerZoomIn()" class="btn-down" style="padding:4px 9px; font-size:12px; font-weight:900;" title="Aumentar zoom (+)">+</button>
+                <button type="button" onclick="viewerZoomReset()" class="btn-down" style="padding:4px 9px; font-size:10.5px;" title="Restablecer tamaño normal (100%)">1:1</button>
+                <button type="button" onclick="viewerZoomFit()" class="btn-view" style="padding:4px 9px; font-size:10.5px;" title="Ajustar al contenedor">&#x26F6; Ajustar</button>
+                <button type="button" id="btnRotate" onclick="viewerRotate()" class="btn-down" style="padding:4px 9px; font-size:11px;" title="Rotar documento o imagen 90°">&#x21BB; 90&deg;</button>
+            </div>
+
+            <!-- MODO DE VISUALIZACIÓN / INFORMACIÓN -->
+            <div id="extraControls" style="display:flex; align-items:center; gap:8px;">
+                <span id="viewerStatusInfo" style="color:#a855f7; font-size:10px;">&#10024; Motor de Visualización Nativo</span>
+                <button type="button" id="btnToggleOffice" onclick="toggleOfficeEmbed()" class="btn-down" style="display:none; padding:4px 8px; font-size:10px; border-color:#d884ff;" title="Alternar visor web de Office">&#128187; Visor Office Web</button>
+            </div>
         </div>
+
+        <!-- ESCENARIO CENTRAL DE VISUALIZACIÓN -->
+        <div id="viewerStage" style="flex:1; position:relative; background:#070210; border-radius:14px; overflow:hidden; border:1px solid rgba(216,132,255,0.3); display:flex; flex-direction:column; justify-content:center; align-items:center;">
+            
+            <!-- SPINNER DE CARGA -->
+            <div id="viewerSpinner" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; position:absolute; inset:0; background:rgba(7,2,16,0.88); z-index:10;">
+                <div style="width:48px; height:48px; border:4px solid rgba(0,243,255,0.2); border-top-color:#00f3ff; border-radius:50%; animation:spinLoader 0.9s linear infinite;"></div>
+                <div id="viewerSpinnerText" style="font-family:'Fira Code',monospace; font-size:12px; color:#00f3ff; letter-spacing:1px; font-weight:700;">PROCESANDO DOCUMENTO...</div>
+            </div>
+
+            <!-- CONTENEDOR PDF.JS (CANVAS DE ALTA DEFINICIÓN) -->
+            <div id="pdfCanvasContainer" style="display:none; width:100%; height:100%; overflow:auto; text-align:center; padding:16px; background:#181824;">
+                <div id="pdfPagesWrapper" style="display:inline-block; transition:transform 0.15s ease;"></div>
+            </div>
+
+            <!-- CONTENEDOR DOCX-PREVIEW (DOCUMENTOS WORD .DOCX) -->
+            <div id="docxContainer" style="display:none; width:100%; height:100%; overflow:auto; padding:20px 10px; background:#24252e; text-align:left;">
+                <div id="docxWrapper" style="display:inline-block; min-width:100%; transform-origin: top center; transition:transform 0.15s ease;"></div>
+            </div>
+
+            <!-- CONTENEDOR IMÁGENES (LIGHTBOX CON ZOOM Y PAN) -->
+            <div id="imageContainer" style="display:none; width:100%; height:100%; overflow:hidden; position:relative; cursor:grab; align-items:center; justify-content:center; background:#05020c;">
+                <img id="viewerImage" src="" alt="Vista previa" style="max-width:92%; max-height:92%; object-fit:contain; border-radius:8px; box-shadow:0 0 35px rgba(0,243,255,0.3); transition:transform 0.15s ease; user-select:none;" />
+            </div>
+
+            <!-- CONTENEDOR AUDIO -->
+            <div id="audioContainer" style="display:none; width:100%; height:100%; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:30px;">
+                <div style="font-size:64px; animation:bounceFloat 2s infinite;">&#127911;</div>
+                <div id="audioTitle" style="font-size:18px; font-weight:800; color:#00f3ff; font-family:'Fira Code',monospace;">REPRODUCTOR DE AUDIO ACADÉMICO</div>
+                <audio id="viewerAudio" controls style="width:85%; max-width:550px; outline:none;"></audio>
+            </div>
+
+            <!-- CONTENEDOR TEXTO / CÓDIGO -->
+            <div id="textContainer" style="display:none; width:100%; height:100%; overflow:auto; padding:20px; background:#0c0418; text-align:left;">
+                <pre id="viewerTextContent" style="margin:0; font-family:'Fira Code',monospace; font-size:12px; color:#e2e8f0; line-height:1.6; white-space:pre-wrap;"></pre>
+            </div>
+
+            <!-- CONTENEDOR FICHA ARCHIVOS (.EXE, .ZIP, ETC.) -->
+            <div id="genericContainer" style="display:none; width:100%; height:100%; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:30px; text-align:center;">
+                <div style="width:90px; height:90px; border-radius:50%; background:rgba(0,243,255,0.1); border:2px solid #00f3ff; display:flex; align-items:center; justify-content:center; font-size:42px; box-shadow:0 0 35px rgba(0,243,255,0.4);">
+                    &#128190;
+                </div>
+                <div id="genericFileName" style="font-size:18px; font-weight:900; color:#fff;">Archivo del Portafolio</div>
+                <p style="max-width:540px; font-size:13px; color:#cba6f7; line-height:1.6; margin:0;">
+                    Este recurso es un archivo especializado del curso de Arquitectura de Software. Puedes descargarlo directamente a tu computadora mediante el botón inferior.
+                </p>
+                <a id="genericDownloadBtn" href="#" class="submit-btn" style="padding:12px 28px; text-decoration:none; display:inline-flex; align-items:center; gap:8px; margin-top:10px;">
+                    &#128229; DESCARGAR ARCHIVO AHORA
+                </a>
+            </div>
+
+            <!-- IFRAME DE RESPALDO (EMBED NATIVO O VISORES WEB) -->
+            <iframe id="pdfFrame" src="" style="display:none; width:100%; height:100%; border:none; background:#ffffff;"></iframe>
+
+            <!-- CAJA DE ERROR / FALLO DE CARGA -->
+            <div id="viewerErrorBox" style="display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:30px; text-align:center;">
+                <span style="font-size:42px;">&#9888;&#65039;</span>
+                <div style="font-size:15px; font-weight:800; color:#ff4d6d; font-family:'Fira Code',monospace;">EL DOCUMENTO NO PUDO SER PROCESADO EN LÍNEA</div>
+                <p style="font-size:12px; color:#e2e8f0; max-width:480px; line-height:1.6;">
+                    El archivo puede requerir una aplicación externa o tu navegador tiene restricciones activas. Puedes descargarlo directamente o abrirlo en pantalla completa.
+                </p>
+                <div style="display:flex; gap:12px; margin-top:10px; flex-wrap:wrap; justify-content:center;">
+                    <button type="button" onclick="viewerSwitchToIframe()" class="btn-down" style="border-color:#00f3ff; color:#00f3ff; padding:8px 16px;">
+                        &#128187; Probar Visor Embebido
+                    </button>
+                    <a id="viewerErrorDownloadBtn" href="#" class="btn-down" style="padding:8px 16px;">
+                        &#128229; Descargar Archivo
+                    </a>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- FOOTER DEL MODAL -->
         <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; font-family:'Fira Code',monospace; font-size:11px; color:#cba6f7; flex-wrap:wrap; gap:8px;">
-            <span>&#128161; Si tu navegador restringe la visualización interna, presiona <b>PANTALLA COMPLETA</b>.</span>
-            <span style="color:#00f3ff;">UNIVERSIDAD PERUANA LOS ANDES &bull; 2026</span>
+            <span>&#128161; Utiliza la rueda del mouse o los botones para acercar/alejar &bull; Tecla <b>[ESC]</b> para cerrar</span>
+            <span style="color:#00f3ff;">UNIVERSIDAD PERUANA LOS ANDES &bull; FACULTAD DE INGENIERÍA &bull; 2026</span>
         </div>
     </div>
 </div>
@@ -2006,40 +2134,525 @@ function mostrarToast(msg, tipo) {
     }, 3500);
 }
 
-/* ── MODAL VISOR DOCUMENTO (PDF / WORD / DOC) ────────── */
-function openDocModal(urlVer, title, type, urlDown) {
-    const titleEl = document.getElementById('pdfTitle');
-    if (titleEl) titleEl.innerText = (title || 'DOCUMENTO').toUpperCase();
+/* ── CONTROLADOR DEL VISOR MULTIFORMATO INTELIGENTE ──────── */
+let currentActiveUrl   = '';
+let currentDownloadUrl = '';
+let currentDocType     = 'pdf';
+let currentFileName    = '';
+let currentTitle       = '';
 
-    // Configurar enlaces de acción rápida
+// Estado PDF
+let currentPdfDoc      = null;
+let currentPdfPage     = 1;
+let currentPdfTotal    = 1;
+let currentPdfZoom     = 1.15;
+let currentPdfRotation = 0;
+let isPdfRendering     = false;
+let pendingPdfPage     = null;
+
+// Estado Word (.docx)
+let currentDocxZoom    = 1.0;
+
+// Estado Imagen
+let imgScale           = 1.0;
+let imgRotation        = 0;
+let imgPosX            = 0;
+let imgPosY            = 0;
+let isDraggingImg      = false;
+let startDragX         = 0;
+let startDragY         = 0;
+
+function resetAllViewerContainers() {
+    const ids = [
+        'viewerSpinner', 'pdfCanvasContainer', 'docxContainer',
+        'imageContainer', 'audioContainer', 'textContainer',
+        'genericContainer', 'pdfFrame', 'viewerErrorBox'
+    ];
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+    // Detener audio si estaba sonando
+    const audio = document.getElementById('viewerAudio');
+    if (audio) { audio.pause(); audio.src = ''; }
+}
+
+function openDocModal(urlVer, title, type, urlDown, originalName) {
+    currentActiveUrl   = urlVer;
+    currentDownloadUrl = urlDown || urlVer;
+    currentDocType     = (type || 'otro').toLowerCase();
+    currentTitle       = title || 'DOCUMENTO';
+    currentFileName    = originalName || 'archivo';
+
+    // 1. Configurar Título y Subtítulo
+    const titleEl = document.getElementById('pdfTitle');
+    if (titleEl) titleEl.innerText = currentTitle.toUpperCase();
+
+    const subEl = document.getElementById('pdfSubtitle');
+    if (subEl) subEl.innerText = (currentFileName ? (currentFileName + ' // ') : '') + 'ARQUITECTURA DE SOFTWARE 2026-I';
+
+    // 2. Botones de acción del encabezado
     const fsBtn = document.getElementById('modalFullscreenBtn');
     if (fsBtn) fsBtn.href = urlVer;
 
     const downBtn = document.getElementById('modalDownloadBtn');
-    if (downBtn) downBtn.href = urlDown || urlVer;
+    if (downBtn) downBtn.href = currentDownloadUrl;
 
-    let targetUrl = urlVer;
-    if (type === 'word') {
-        const fullUrl = urlVer.startsWith('http') ? urlVer : (window.location.origin + urlVer);
-        targetUrl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(fullUrl);
-    }
+    const errDownBtn = document.getElementById('viewerErrorDownloadBtn');
+    if (errDownBtn) errDownBtn.href = currentDownloadUrl;
 
-    const frame = document.getElementById('pdfFrame');
-    if (frame) frame.src = targetUrl;
+    const genDownBtn = document.getElementById('genericDownloadBtn');
+    if (genDownBtn) genDownBtn.href = currentDownloadUrl;
 
+    // 3. Ajustar badge de tipo e icono
+    const badge = document.getElementById('viewerTypeBadge');
+    const typeIcon = document.getElementById('viewerTypeIcon');
+    const pdfControls = document.getElementById('pdfControls');
+    const btnRotate = document.getElementById('btnRotate');
+    const btnOffice = document.getElementById('btnToggleOffice');
+
+    if (btnOffice) btnOffice.style.display = 'none';
+    if (pdfControls) pdfControls.style.display = (currentDocType === 'pdf') ? 'flex' : 'none';
+    if (btnRotate) btnRotate.style.display = (currentDocType === 'pdf' || currentDocType === 'imagen') ? 'inline-flex' : 'none';
+
+    // Abrir ventana modal
     const modal = document.getElementById('pdfModal');
     if (modal) modal.style.display = 'flex';
+
+    resetAllViewerContainers();
+
+    // 4. Enrutar según el formato
+    if (currentDocType === 'pdf') {
+        if (badge) { badge.innerText = 'PDF ACADÉMICO'; badge.style.color = '#00f3ff'; badge.style.borderColor = '#00f3ff'; }
+        if (typeIcon) typeIcon.innerHTML = '&#128196;';
+        loadPdfDocument(urlVer);
+    } else if (currentDocType === 'docx') {
+        if (badge) { badge.innerText = 'WORD (.DOCX)'; badge.style.color = '#38bdf8'; badge.style.borderColor = '#38bdf8'; }
+        if (typeIcon) typeIcon.innerHTML = '&#128221;';
+        if (btnOffice) btnOffice.style.display = 'inline-flex';
+        loadDocxDocument(urlVer);
+    } else if (currentDocType === 'doc') {
+        if (badge) { badge.innerText = 'WORD (.DOC)'; badge.style.color = '#38bdf8'; badge.style.borderColor = '#38bdf8'; }
+        if (typeIcon) typeIcon.innerHTML = '&#128221;';
+        loadDocLegacyOrOffice(urlVer);
+    } else if (currentDocType === 'imagen') {
+        if (badge) { badge.innerText = 'IMAGEN ALTA RES'; badge.style.color = '#ff66b2'; badge.style.borderColor = '#ff66b2'; }
+        if (typeIcon) typeIcon.innerHTML = '&#128444;&#65039;';
+        loadImageDocument(urlVer);
+    } else if (currentDocType === 'audio') {
+        if (badge) { badge.innerText = 'AUDIO / PISTA'; badge.style.color = '#a855f7'; badge.style.borderColor = '#a855f7'; }
+        if (typeIcon) typeIcon.innerHTML = '&#127911;';
+        loadAudioDocument(urlVer);
+    } else if (currentDocType === 'texto') {
+        if (badge) { badge.innerText = 'TEXTO / CÓDIGO'; badge.style.color = '#22c55e'; badge.style.borderColor = '#22c55e'; }
+        if (typeIcon) typeIcon.innerHTML = '&#128220;';
+        loadTextDocument(urlVer);
+    } else {
+        if (badge) { badge.innerText = 'ARCHIVO'; badge.style.color = '#f59e0b'; badge.style.borderColor = '#f59e0b'; }
+        if (typeIcon) typeIcon.innerHTML = '&#128190;';
+        loadGenericFile(currentFileName);
+    }
 }
 
 function closeDocModal() {
     const modal = document.getElementById('pdfModal');
     if (modal) modal.style.display = 'none';
-    const frame = document.getElementById('pdfFrame');
-    if (frame) frame.src = '';
+    resetAllViewerContainers();
+    currentPdfDoc = null;
 }
 
 function openPdfModal(url, title) {
-    openDocModal(url, title, 'pdf', url);
+    openDocModal(url, title, 'pdf', url, 'Documento.pdf');
+}
+
+/* ── MOTOR 1: VISOR PDF CON PDF.JS ───────────────────────── */
+function loadPdfDocument(url) {
+    const spinner = document.getElementById('viewerSpinner');
+    const spinnerText = document.getElementById('viewerSpinnerText');
+    if (spinner) { spinner.style.display = 'flex'; }
+    if (spinnerText) { spinnerText.innerText = 'CARGANDO PDF CON MOTOR DE ALTA DEFINICIÓN...'; }
+
+    currentPdfPage = 1;
+    currentPdfZoom = 1.15;
+    currentPdfRotation = 0;
+    document.getElementById('viewerZoomLabel').innerText = Math.round(currentPdfZoom * 100) + '%';
+
+    if (!window.pdfjsLib) {
+        console.warn("PDF.js no disponible, usando respaldo embebido.");
+        viewerSwitchToIframe();
+        return;
+    }
+
+    const loadingTask = pdfjsLib.getDocument(url);
+    loadingTask.promise.then(function(pdfDoc) {
+        currentPdfDoc = pdfDoc;
+        currentPdfTotal = pdfDoc.numPages;
+        document.getElementById('pdfPageCount').innerText = currentPdfTotal;
+        document.getElementById('pdfPageNum').max = currentPdfTotal;
+        renderPdfPage(1);
+        document.getElementById('viewerStatusInfo').innerText = '✨ PDF Renderizado (' + currentPdfTotal + ' páginas)';
+    }).catch(function(error) {
+        console.warn("Fallo al procesar con PDF.js:", error);
+        viewerSwitchToIframe();
+    });
+}
+
+function renderPdfPage(num) {
+    if (!currentPdfDoc) return;
+    isPdfRendering = true;
+
+    currentPdfDoc.getPage(num).then(function(page) {
+        const wrapper = document.getElementById('pdfPagesWrapper');
+        wrapper.innerHTML = '';
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        wrapper.appendChild(canvas);
+
+        const viewport = page.getViewport({ scale: currentPdfZoom, rotation: currentPdfRotation });
+        const pixelRatio = window.devicePixelRatio || 1;
+
+        canvas.width  = Math.floor(viewport.width * pixelRatio);
+        canvas.height = Math.floor(viewport.height * pixelRatio);
+        canvas.style.width  = Math.floor(viewport.width) + "px";
+        canvas.style.height = Math.floor(viewport.height) + "px";
+
+        const transform = (pixelRatio !== 1) ? [pixelRatio, 0, 0, pixelRatio, 0, 0] : null;
+        const renderContext = {
+            canvasContext: ctx,
+            transform: transform,
+            viewport: viewport
+        };
+
+        const renderTask = page.render(renderContext);
+        renderTask.promise.then(function() {
+            isPdfRendering = false;
+            if (pendingPdfPage !== null) {
+                renderPdfPage(pendingPdfPage);
+                pendingPdfPage = null;
+            }
+        });
+
+        document.getElementById('pdfPageNum').value = num;
+        document.getElementById('viewerZoomLabel').innerText = Math.round(currentPdfZoom * 100) + '%';
+        document.getElementById('viewerSpinner').style.display = 'none';
+        document.getElementById('pdfCanvasContainer').style.display = 'block';
+    }).catch(function(err) {
+        console.error("Error al renderizar página PDF:", err);
+        viewerSwitchToIframe();
+    });
+}
+
+function queuePdfPage(num) {
+    if (isPdfRendering) {
+        pendingPdfPage = num;
+    } else {
+        renderPdfPage(num);
+    }
+}
+
+function pdfPrevPage() {
+    if (!currentPdfDoc || currentPdfPage <= 1) return;
+    currentPdfPage--;
+    queuePdfPage(currentPdfPage);
+}
+
+function pdfNextPage() {
+    if (!currentPdfDoc || currentPdfPage >= currentPdfTotal) return;
+    currentPdfPage++;
+    queuePdfPage(currentPdfPage);
+}
+
+function pdfGoToPage(val) {
+    if (!currentPdfDoc) return;
+    let p = parseInt(val);
+    if (isNaN(p) || p < 1) p = 1;
+    if (p > currentPdfTotal) p = currentPdfTotal;
+    currentPdfPage = p;
+    queuePdfPage(p);
+}
+
+/* ── MOTOR 2: VISOR WORD (.DOCX) CON DOCX-PREVIEW ───────── */
+function loadDocxDocument(url) {
+    const spinner = document.getElementById('viewerSpinner');
+    const spinnerText = document.getElementById('viewerSpinnerText');
+    if (spinner) spinner.style.display = 'flex';
+    if (spinnerText) spinnerText.innerText = 'PROCESANDO DOCUMENTO WORD (.DOCX)...';
+
+    const wrapper = document.getElementById('docxWrapper');
+    if (wrapper) {
+        wrapper.innerHTML = '';
+        currentDocxZoom = 1.0;
+        wrapper.style.transform = 'scale(1)';
+    }
+
+    fetch(url)
+        .then(function(res) {
+            if (!res.ok) throw new Error("Error HTTP " + res.status);
+            return res.blob();
+        })
+        .then(function(blob) {
+            if (window.docx && docx.renderAsync) {
+                return docx.renderAsync(blob, wrapper, null, {
+                    className: 'docx-preview-rendered',
+                    inWrapper: true,
+                    ignoreWidth: false,
+                    ignoreHeight: false,
+                    breakPages: true
+                });
+            } else {
+                throw new Error("Librería docx-preview no disponible");
+            }
+        })
+        .then(function() {
+            document.getElementById('viewerSpinner').style.display = 'none';
+            document.getElementById('docxContainer').style.display = 'block';
+            document.getElementById('viewerZoomLabel').innerText = '100%';
+            document.getElementById('viewerStatusInfo').innerText = '✨ Documento Word Renderizado en Alta Fidelidad';
+        })
+        .catch(function(err) {
+            console.warn("Fallo renderizado cliente docx:", err);
+            loadDocLegacyOrOffice(url);
+        });
+}
+
+function loadDocLegacyOrOffice(url) {
+    const fullUrl = url.startsWith('http') ? url : (window.location.origin + url);
+
+    // Si estamos en localhost, los visores de Microsoft/Google no tienen acceso a la IP local privada
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        document.getElementById('viewerSpinner').style.display = 'none';
+        document.getElementById('genericFileName').innerText = currentFileName || 'Documento Word';
+        document.getElementById('genericContainer').style.display = 'flex';
+        document.getElementById('viewerStatusInfo').innerText = 'Documento Word listo para descarga';
+    } else {
+        // En Render / Dominio Público: usar el visor oficial Office Web
+        const officeUrl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(fullUrl);
+        const frame = document.getElementById('pdfFrame');
+        frame.src = officeUrl;
+        document.getElementById('viewerSpinner').style.display = 'none';
+        frame.style.display = 'block';
+        document.getElementById('viewerStatusInfo').innerText = 'Visor Microsoft Office Web';
+    }
+}
+
+function toggleOfficeEmbed() {
+    const fullUrl = currentActiveUrl.startsWith('http') ? currentActiveUrl : (window.location.origin + currentActiveUrl);
+    const officeUrl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(fullUrl);
+    resetAllViewerContainers();
+    const frame = document.getElementById('pdfFrame');
+    frame.src = officeUrl;
+    frame.style.display = 'block';
+    document.getElementById('viewerStatusInfo').innerText = 'Visor Microsoft Office 365 Web';
+}
+
+/* ── MOTOR 3: LIGHTBOX DE IMÁGENES CON ZOOM Y PAN ────────── */
+function loadImageDocument(url) {
+    const spinner = document.getElementById('viewerSpinner');
+    const spinnerText = document.getElementById('viewerSpinnerText');
+    if (spinner) spinner.style.display = 'flex';
+    if (spinnerText) spinnerText.innerText = 'CARGANDO IMAGEN EN ALTA RESOLUCIÓN...';
+
+    const img = document.getElementById('viewerImage');
+    imgScale = 1.0;
+    imgRotation = 0;
+    imgPosX = 0;
+    imgPosY = 0;
+    updateImageTransform();
+
+    img.onload = function() {
+        document.getElementById('viewerSpinner').style.display = 'none';
+        document.getElementById('imageContainer').style.display = 'flex';
+        document.getElementById('viewerZoomLabel').innerText = '100%';
+        document.getElementById('viewerStatusInfo').innerText = '✨ Imagen (' + img.naturalWidth + 'x' + img.naturalHeight + 'px)';
+    };
+    img.onerror = function() {
+        viewerSwitchToIframe();
+    };
+    img.src = url;
+}
+
+function updateImageTransform() {
+    const img = document.getElementById('viewerImage');
+    if (img) {
+        img.style.transform = `translate(${imgPosX}px, ${imgPosY}px) scale(${imgScale}) rotate(${imgRotation}deg)`;
+    }
+}
+
+// Drag & Pan para imágenes cuando están ampliadas
+const imgContainerEl = document.getElementById('imageContainer');
+if (imgContainerEl) {
+    imgContainerEl.addEventListener('mousedown', function(e) {
+        if (currentDocType === 'imagen' && imgScale > 1.0) {
+            isDraggingImg = true;
+            startDragX = e.clientX - imgPosX;
+            startDragY = e.clientY - imgPosY;
+            imgContainerEl.style.cursor = 'grabbing';
+            e.preventDefault();
+        }
+    });
+
+    window.addEventListener('mousemove', function(e) {
+        if (isDraggingImg && currentDocType === 'imagen') {
+            imgPosX = e.clientX - startDragX;
+            imgPosY = e.clientY - startDragY;
+            updateImageTransform();
+        }
+    });
+
+    window.addEventListener('mouseup', function() {
+        if (isDraggingImg) {
+            isDraggingImg = false;
+            if (imgContainerEl) imgContainerEl.style.cursor = 'grab';
+        }
+    });
+
+    imgContainerEl.addEventListener('wheel', function(e) {
+        if (currentDocType === 'imagen') {
+            e.preventDefault();
+            if (e.deltaY < 0) viewerZoomIn();
+            else viewerZoomOut();
+        }
+    }, { passive: false });
+}
+
+/* ── MOTOR 4: AUDIO, TEXTO Y ARCHIVOS GENÉRICOS ─────────── */
+function loadAudioDocument(url) {
+    document.getElementById('viewerSpinner').style.display = 'none';
+    const container = document.getElementById('audioContainer');
+    const audio = document.getElementById('viewerAudio');
+    const title = document.getElementById('audioTitle');
+    if (title) title.innerText = currentFileName || 'PISTA DE AUDIO';
+    if (audio) { audio.src = url; audio.load(); }
+    if (container) container.style.display = 'flex';
+    document.getElementById('viewerStatusInfo').innerText = 'Reproductor de Audio';
+}
+
+function loadTextDocument(url) {
+    const spinner = document.getElementById('viewerSpinner');
+    if (spinner) spinner.style.display = 'flex';
+
+    fetch(url)
+        .then(r => r.text())
+        .then(txt => {
+            document.getElementById('viewerSpinner').style.display = 'none';
+            const pre = document.getElementById('viewerTextContent');
+            if (pre) pre.textContent = txt;
+            document.getElementById('textContainer').style.display = 'block';
+            document.getElementById('viewerStatusInfo').innerText = 'Vista de Código / Texto';
+        })
+        .catch(err => {
+            viewerSwitchToIframe();
+        });
+}
+
+function loadGenericFile(fileName) {
+    document.getElementById('viewerSpinner').style.display = 'none';
+    const nameEl = document.getElementById('genericFileName');
+    if (nameEl) nameEl.innerText = fileName || currentTitle || 'Archivo del Portafolio';
+    document.getElementById('genericContainer').style.display = 'flex';
+    document.getElementById('viewerStatusInfo').innerText = 'Ficha de Descarga Segura';
+}
+
+function viewerSwitchToIframe() {
+    resetAllViewerContainers();
+    const frame = document.getElementById('pdfFrame');
+    frame.src = currentActiveUrl;
+    frame.style.display = 'block';
+    document.getElementById('viewerStatusInfo').innerText = 'Visor de Respaldo Embebido';
+}
+
+/* ── CONTROLES GLOBALES DE ZOOM Y ROTACIÓN ───────────────── */
+function viewerZoomIn() {
+    if (currentDocType === 'pdf') {
+        if (currentPdfZoom < 3.0) {
+            currentPdfZoom = Math.min(3.0, currentPdfZoom + 0.2);
+            queuePdfPage(currentPdfPage);
+        }
+    } else if (currentDocType === 'docx') {
+        if (currentDocxZoom < 2.5) {
+            currentDocxZoom = Math.min(2.5, currentDocxZoom + 0.15);
+            const w = document.getElementById('docxWrapper');
+            if (w) w.style.transform = `scale(${currentDocxZoom})`;
+            document.getElementById('viewerZoomLabel').innerText = Math.round(currentDocxZoom * 100) + '%';
+        }
+    } else if (currentDocType === 'imagen') {
+        if (imgScale < 4.0) {
+            imgScale = Math.min(4.0, imgScale + 0.25);
+            updateImageTransform();
+            document.getElementById('viewerZoomLabel').innerText = Math.round(imgScale * 100) + '%';
+        }
+    }
+}
+
+function viewerZoomOut() {
+    if (currentDocType === 'pdf') {
+        if (currentPdfZoom > 0.5) {
+            currentPdfZoom = Math.max(0.5, currentPdfZoom - 0.2);
+            queuePdfPage(currentPdfPage);
+        }
+    } else if (currentDocType === 'docx') {
+        if (currentDocxZoom > 0.5) {
+            currentDocxZoom = Math.max(0.5, currentDocxZoom - 0.15);
+            const w = document.getElementById('docxWrapper');
+            if (w) w.style.transform = `scale(${currentDocxZoom})`;
+            document.getElementById('viewerZoomLabel').innerText = Math.round(currentDocxZoom * 100) + '%';
+        }
+    } else if (currentDocType === 'imagen') {
+        if (imgScale > 0.4) {
+            imgScale = Math.max(0.4, imgScale - 0.25);
+            if (imgScale <= 1.0) { imgPosX = 0; imgPosY = 0; }
+            updateImageTransform();
+            document.getElementById('viewerZoomLabel').innerText = Math.round(imgScale * 100) + '%';
+        }
+    }
+}
+
+function viewerZoomReset() {
+    if (currentDocType === 'pdf') {
+        currentPdfZoom = 1.0;
+        queuePdfPage(currentPdfPage);
+    } else if (currentDocType === 'docx') {
+        currentDocxZoom = 1.0;
+        const w = document.getElementById('docxWrapper');
+        if (w) w.style.transform = 'scale(1)';
+        document.getElementById('viewerZoomLabel').innerText = '100%';
+    } else if (currentDocType === 'imagen') {
+        imgScale = 1.0;
+        imgPosX = 0;
+        imgPosY = 0;
+        updateImageTransform();
+        document.getElementById('viewerZoomLabel').innerText = '100%';
+    }
+}
+
+function viewerZoomFit() {
+    if (currentDocType === 'pdf') {
+        currentPdfZoom = 1.25;
+        queuePdfPage(currentPdfPage);
+    } else if (currentDocType === 'docx') {
+        currentDocxZoom = 1.0;
+        const w = document.getElementById('docxWrapper');
+        if (w) w.style.transform = 'scale(1)';
+        document.getElementById('viewerZoomLabel').innerText = '100%';
+    } else if (currentDocType === 'imagen') {
+        imgScale = 1.0;
+        imgPosX = 0;
+        imgPosY = 0;
+        imgRotation = 0;
+        updateImageTransform();
+        document.getElementById('viewerZoomLabel').innerText = 'Ajustado';
+    }
+}
+
+function viewerRotate() {
+    if (currentDocType === 'pdf') {
+        currentPdfRotation = (currentPdfRotation + 90) % 360;
+        queuePdfPage(currentPdfPage);
+    } else if (currentDocType === 'imagen') {
+        imgRotation = (imgRotation + 90) % 360;
+        updateImageTransform();
+    }
 }
 
 /* ── ELIMINACIÓN DE ARCHIVO (ELEGANTE CON MODAL Y AJAX) ── */

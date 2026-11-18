@@ -2,7 +2,6 @@ package com.miportafolio.controller;
 
 import com.miportafolio.dao.ArchivoDAO;
 import com.miportafolio.model.Archivo;
-import com.miportafolio.service.StorageService;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -11,16 +10,22 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.*;
+import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 /**
- * DescargarArchivoServlet — sirve archivos para descarga o visualización.
+ * DescargarArchivoServlet — sirve archivos para DESCARGA exclusiva (Attachment).
  *
  * GET /archivos/descargar/{id}  o  /archivos/descargar?id={id}
  *
- * PDFs e imágenes → inline (se abren en el navegador).
- * Resto           → attachment (fuerza descarga).
+ * A diferencia del visor inline, este endpoint SIEMPRE fuerza la descarga
+ * directa al equipo del usuario con Content-Disposition: attachment y
+ * el nombre de archivo original limpio.
  */
 @WebServlet(name = "DescargarArchivoServlet",
             urlPatterns = {"/archivos/descargar", "/archivos/descargar/*"})
@@ -44,64 +49,96 @@ public class DescargarArchivoServlet extends HttpServlet {
             return;
         }
 
-        // Si el archivo está en Supabase Storage (URL pública), redirigir directamente
+        String nombreArchivo = archivo.getNombreArchivo() != null ? archivo.getNombreArchivo() : "archivo_descarga";
+        String contentType   = ArchivoVisualizarServlet.detectarMime(nombreArchivo.toLowerCase());
+        String encodedName   = URLEncoder.encode(nombreArchivo, StandardCharsets.UTF_8).replace("+", "%20");
+
+        // 1. Si el archivo está en Supabase Storage (URL pública), hacer streaming como attachment
         if (archivo.getUrlArchivo() != null && archivo.getUrlArchivo().startsWith("http")) {
-            res.sendRedirect(archivo.getUrlArchivo());
+            boolean streamed = streamDescargaRemota(archivo.getUrlArchivo(), contentType, nombreArchivo, encodedName, res);
+            if (streamed) return;
+            // Fallback con parámetro de descarga de Supabase
+            String fallbackUrl = archivo.getUrlArchivo();
+            if (!fallbackUrl.contains("?")) fallbackUrl += "?download=" + encodedName;
+            res.sendRedirect(fallbackUrl);
             return;
         }
 
-        String uploadDir = getServletContext().getRealPath("/uploads");
-        StorageService storage = new StorageService(uploadDir);
-        File f = storage.getFile(archivo.getUrlArchivo());
-
-        if (!f.exists() || !f.isFile()) {
+        // 2. Buscar fichero físico local
+        File f = resolverFicheroLocal(archivo.getUrlArchivo());
+        if (f == null || !f.exists() || !f.isFile()) {
             res.sendError(HttpServletResponse.SC_NOT_FOUND, "Fichero físico no existe");
             return;
         }
 
-        // ── Content-Type y disposición ───────────────────
-        String nombre      = archivo.getNombreArchivo().toLowerCase();
-        String contentType;
-        String disposition;
-
-        if (nombre.endsWith(".pdf")) {
-            contentType = "application/pdf";         disposition = "inline";
-        } else if (nombre.endsWith(".png")) {
-            contentType = "image/png";               disposition = "inline";
-        } else if (nombre.endsWith(".jpg") || nombre.endsWith(".jpeg")) {
-            contentType = "image/jpeg";              disposition = "inline";
-        } else if (nombre.endsWith(".docx")) {
-            contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-            disposition = "attachment";
-        } else if (nombre.endsWith(".pptx")) {
-            contentType = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-            disposition = "attachment";
-        } else if (nombre.endsWith(".zip")) {
-            contentType = "application/zip";         disposition = "attachment";
-        } else {
-            contentType = "application/octet-stream"; disposition = "attachment";
-        }
-
-        String encodedName = URLEncoder.encode(
-                archivo.getNombreArchivo(), StandardCharsets.UTF_8)
-                .replace("+", "%20");
-
         res.setContentType(contentType);
         res.setContentLengthLong(f.length());
         res.setHeader("Content-Disposition",
-                disposition + "; filename=\"" + archivo.getNombreArchivo()
-                + "\"; filename*=UTF-8''" + encodedName);
+                "attachment; filename=\"" + nombreArchivo + "\"; filename*=UTF-8''" + encodedName);
+        res.setHeader("X-Content-Type-Options", "nosniff");
 
-        // ── Streaming ────────────────────────────────────
+        // Streaming con búfer
         try (InputStream in  = new BufferedInputStream(new FileInputStream(f));
              OutputStream out = res.getOutputStream()) {
-            byte[] buf = new byte[8192];
+            byte[] buf = new byte[16384];
             int read;
-            while ((read = in.read(buf)) != -1) out.write(buf, 0, read);
+            while ((read = in.read(buf)) != -1) {
+                out.write(buf, 0, read);
+            }
+            out.flush();
         }
     }
 
-    /* ── helper ─────────────────────────────────────────── */
+    /* ── helpers ─────────────────────────────────────────── */
+
+    private File resolverFicheroLocal(String urlArchivo) {
+        if (urlArchivo == null || urlArchivo.isBlank()) return null;
+
+        String uploadDir = getServletContext().getRealPath("/uploads");
+        File[] candidatos = new File[] {
+            new File(uploadDir, urlArchivo),
+            new File("/usr/local/tomcat/uploads", urlArchivo),
+            new File(System.getProperty("java.io.tmpdir"), urlArchivo),
+            new File(getServletContext().getRealPath("/"), urlArchivo)
+        };
+
+        for (File c : candidatos) {
+            if (c.exists() && c.isFile()) return c;
+        }
+        return null;
+    }
+
+    private boolean streamDescargaRemota(String remoteUrl, String contentType, String nombreArchivo, String encoded, HttpServletResponse res) {
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .followRedirects(HttpClient.Redirect.ALWAYS)
+                    .connectTimeout(Duration.ofSeconds(10))
+                    .build();
+
+            HttpRequest request = HttpRequest.newBuilder(URI.create(remoteUrl))
+                    .timeout(Duration.ofSeconds(30))
+                    .GET()
+                    .build();
+
+            HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                res.setContentType(contentType);
+                res.setHeader("Content-Disposition",
+                        "attachment; filename=\"" + nombreArchivo + "\"; filename*=UTF-8''" + encoded);
+                res.setHeader("X-Content-Type-Options", "nosniff");
+
+                try (InputStream in = response.body(); OutputStream out = res.getOutputStream()) {
+                    in.transferTo(out);
+                    out.flush();
+                }
+                return true;
+            }
+        } catch (Exception e) {
+            System.err.println("[Descargar] Aviso en streaming remoto (" + remoteUrl + "): " + e.getMessage());
+        }
+        return false;
+    }
+
     private int resolverIdDesdeUrl(HttpServletRequest req) {
         String idParam = req.getParameter("id");
         if (idParam != null && !idParam.isBlank()) {

@@ -224,14 +224,6 @@ public class DatabaseConfig {
 
     private static void sincronizarArchivosIniciales() {
         try (Connection con = dataSource.getConnection()) {
-            // Si ya existen archivos en la tabla, respetamos el estado actual (archivos eliminados o agregados)
-            try (Statement st = con.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM archivos")) {
-                if (rs.next() && rs.getInt(1) > 0) {
-                    return;
-                }
-            }
-
             int adminId = 1;
             try (PreparedStatement ps = con.prepareStatement("SELECT id FROM usuarios WHERE codigo = 'ADMIN949163067'")) {
                 try (var rs = ps.executeQuery()) {
@@ -255,6 +247,24 @@ public class DatabaseConfig {
                 "4b01af0b-7c17-494b-9207-3d26a26bc38a_1788660294532_Sesion01_ArquitecturaSw_2026.exe",
                 "MATERIAL",
                 1,
+                adminId);
+
+            asegurarArchivo(con,
+                "Trabajo Académico: Análisis Arquitectónico y Requerimientos de Calidad",
+                "Desarrollo del trabajo académico integral con especificación de atributos de calidad según norma ISO/IEC 25010 y escenarios de utilidad arquitectónica.",
+                "TRABAJO_ACADEMICO_ARQUITECTURA_DE_SOFTWARE.docx",
+                "4376e6d5-dce3-4ffa-bb02-5f62d1bf75b5_TRABAJO_ACADEMICO_ARQUITECTURA_DE_SOFTWARE.docx",
+                "TAREA",
+                2,
+                adminId);
+
+            asegurarArchivo(con,
+                "Diagrama Arquitectónico Conceptual de Software",
+                "Infografía y diagrama esquemático con las vistas arquitectónicas y componentes estructurales del sistema de software.",
+                "Diagrama_Arquitectura_Software.jpg",
+                "c3f87b12-9214-4a55-8c09-ef87a12b4321_Diagrama_Arquitectura_Software.jpg",
+                "MATERIAL",
+                3,
                 adminId);
 
             System.out.println("[DB] Archivos iniciales sincronizados correctamente.");
