@@ -10,13 +10,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.*;
-import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 
 /**
  * ArchivoVisualizarServlet — sirve archivos para visualización INLINE.
@@ -65,11 +60,12 @@ public class ArchivoVisualizarServlet extends HttpServlet {
         String contentType   = detectarMime(nombreArchivo.toLowerCase());
         String encoded       = URLEncoder.encode(nombreArchivo, StandardCharsets.UTF_8).replace("+", "%20");
 
-        // 1. Si el archivo está en Supabase Storage (URL pública), hacer streaming con headers inline
+        // 1. Si el archivo está en Supabase Storage (URL pública), REDIRIGIR INMEDIATAMENTE
+        // Esto permite que el navegador descargue la imagen/documento a máxima velocidad
+        // directamente desde el CDN de Supabase con caché HTTP/2 (en menos de 50ms)
         if (archivo.getUrlArchivo() != null && archivo.getUrlArchivo().startsWith("http")) {
-            boolean streamed = streamDesdeUrl(archivo.getUrlArchivo(), contentType, nombreArchivo, encoded, res);
-            if (streamed) return;
-            // Fallback: redirección si el streaming remoto fallara
+            res.setHeader("Access-Control-Allow-Origin", "*");
+            res.setHeader("Cache-Control", "public, max-age=86400");
             res.sendRedirect(archivo.getUrlArchivo());
             return;
         }
@@ -120,38 +116,6 @@ public class ArchivoVisualizarServlet extends HttpServlet {
             }
         }
         return null;
-    }
-
-    private boolean streamDesdeUrl(String remoteUrl, String contentType, String nombreArchivo, String encoded, HttpServletResponse res) {
-        try {
-            HttpClient client = HttpClient.newBuilder()
-                    .followRedirects(HttpClient.Redirect.ALWAYS)
-                    .connectTimeout(Duration.ofSeconds(10))
-                    .build();
-
-            HttpRequest request = HttpRequest.newBuilder(URI.create(remoteUrl))
-                    .timeout(Duration.ofSeconds(30))
-                    .GET()
-                    .build();
-
-            HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                res.setContentType(contentType);
-                res.setHeader("Content-Disposition",
-                        "inline; filename=\"" + nombreArchivo + "\"; filename*=UTF-8''" + encoded);
-                res.setHeader("X-Content-Type-Options", "nosniff");
-                res.setHeader("Cache-Control", "public, max-age=3600");
-
-                try (InputStream in = response.body(); OutputStream out = res.getOutputStream()) {
-                    in.transferTo(out);
-                    out.flush();
-                }
-                return true;
-            }
-        } catch (Exception e) {
-            System.err.println("[Visualizar] Aviso en streaming remoto (" + remoteUrl + "): " + e.getMessage());
-        }
-        return false;
     }
 
     public static String detectarMime(String nombre) {

@@ -1146,7 +1146,7 @@
                     <div class="empty-slot">&#128237; Sin material de clase registrado</div>
                 <% } else { for (Archivo arc : matList) {
                     String urlDown = ctx + "/archivos/descargar/" + arc.getId();
-                    String urlVer  = ctx + "/archivos/ver/" + arc.getId();
+                    String urlDirecta = (arc.getUrlArchivo() != null && arc.getUrlArchivo().startsWith("http")) ? arc.getUrlArchivo() : (ctx + "/archivos/ver/" + arc.getId());
                     String safeTitulo = arc.getTitulo() != null ? arc.getTitulo().replace("'", "\\'").replace("\"", "&quot;") : "Material";
                     String safeNombre = arc.getNombreArchivo() != null ? arc.getNombreArchivo().replace("'", "\\'").replace("\"", "&quot;") : "";
                     String tipoDoc = arc.getTipoVisualizador();
@@ -1158,8 +1158,8 @@
                         <div class="doc-desc"><%= arc.getDescripcion() %></div>
                         <div class="doc-actions">
                             <a href="<%= urlDown %>" class="btn-down" target="_blank" title="Descargar archivo a tu equipo">&#128229; Descargar</a>
-                            <button type="button" class="btn-view" onclick="openDocModal('<%= urlVer %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
-                            <a href="<%= urlVer %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
+                            <button type="button" class="btn-view" onclick="openDocModal('<%= urlDirecta %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
+                            <a href="<%= urlDirecta %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
                             <button type="button" class="btn-del" onclick="abrirConfirmarEliminar(<%= arc.getId() %>, '<%= safeTitulo %>', <%= s %>, <%= esAdmin %>)" title="Eliminar este archivo">&#128465;&#65039; Eliminar</button>
                         </div>
                     </div>
@@ -1175,7 +1175,7 @@
                     <div class="empty-slot">&#128237; Sin tareas desarrolladas registradas aún</div>
                 <% } else { for (Archivo arc : tarList) {
                     String urlDown = ctx + "/archivos/descargar/" + arc.getId();
-                    String urlVer  = ctx + "/archivos/ver/" + arc.getId();
+                    String urlDirecta = (arc.getUrlArchivo() != null && arc.getUrlArchivo().startsWith("http")) ? arc.getUrlArchivo() : (ctx + "/archivos/ver/" + arc.getId());
                     String safeTitulo = arc.getTitulo() != null ? arc.getTitulo().replace("'", "\\'").replace("\"", "&quot;") : "Tarea";
                     String safeNombre = arc.getNombreArchivo() != null ? arc.getNombreArchivo().replace("'", "\\'").replace("\"", "&quot;") : "";
                     String tipoDoc = arc.getTipoVisualizador();
@@ -1187,8 +1187,8 @@
                         <div class="doc-desc"><%= arc.getDescripcion() %></div>
                         <div class="doc-actions">
                             <a href="<%= urlDown %>" class="btn-down" style="border-color:#ff007f;color:#ff66b2;" target="_blank" title="Descargar tarea a tu equipo">&#128229; Descargar</a>
-                            <button type="button" class="btn-view" style="border-color:#ff007f;color:#ff80df;" onclick="openDocModal('<%= urlVer %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
-                            <a href="<%= urlVer %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
+                            <button type="button" class="btn-view" style="border-color:#ff007f;color:#ff80df;" onclick="openDocModal('<%= urlDirecta %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
+                            <a href="<%= urlDirecta %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
                             <button type="button" class="btn-del" onclick="abrirConfirmarEliminar(<%= arc.getId() %>, '<%= safeTitulo %>', <%= s %>, <%= esAdmin %>)" title="Eliminar esta tarea">&#128465;&#65039; Eliminar</button>
                         </div>
                     </div>
@@ -2175,6 +2175,22 @@ function resetAllViewerContainers() {
     // Detener audio si estaba sonando
     const audio = document.getElementById('viewerAudio');
     if (audio) { audio.pause(); audio.src = ''; }
+
+    // Limpiar manejadores y transformar imagen a escala 100%
+    const img = document.getElementById('viewerImage');
+    if (img) {
+        img.onload = null;
+        img.onerror = null;
+    }
+    imgScale = 1.0;
+    imgRotation = 0;
+    imgPosX = 0;
+    imgPosY = 0;
+    isDraggingImg = false;
+    updateImageTransform();
+
+    const zoomLbl = document.getElementById('viewerZoomLabel');
+    if (zoomLbl) zoomLbl.innerText = '100%';
 }
 
 function openDocModal(urlVer, title, type, urlDown, originalName) {
@@ -2208,11 +2224,13 @@ function openDocModal(urlVer, title, type, urlDown, originalName) {
     const badge = document.getElementById('viewerTypeBadge');
     const typeIcon = document.getElementById('viewerTypeIcon');
     const pdfControls = document.getElementById('pdfControls');
+    const zoomControls = document.getElementById('zoomControls');
     const btnRotate = document.getElementById('btnRotate');
     const btnOffice = document.getElementById('btnToggleOffice');
 
     if (btnOffice) btnOffice.style.display = 'none';
     if (pdfControls) pdfControls.style.display = (currentDocType === 'pdf') ? 'flex' : 'none';
+    if (zoomControls) zoomControls.style.display = (currentDocType === 'pdf' || currentDocType === 'docx' || currentDocType === 'imagen') ? 'flex' : 'none';
     if (btnRotate) btnRotate.style.display = (currentDocType === 'pdf' || currentDocType === 'imagen') ? 'inline-flex' : 'none';
 
     // Abrir ventana modal
@@ -2433,6 +2451,8 @@ function loadDocLegacyOrOffice(url) {
         document.getElementById('viewerSpinner').style.display = 'none';
         frame.style.display = 'block';
         document.getElementById('viewerStatusInfo').innerText = 'Visor Microsoft Office Web';
+        const zoomControls = document.getElementById('zoomControls');
+        if (zoomControls) zoomControls.style.display = 'none';
     }
 }
 
@@ -2444,32 +2464,59 @@ function toggleOfficeEmbed() {
     frame.src = officeUrl;
     frame.style.display = 'block';
     document.getElementById('viewerStatusInfo').innerText = 'Visor Microsoft Office 365 Web';
+    const zoomControls = document.getElementById('zoomControls');
+    if (zoomControls) zoomControls.style.display = 'none';
 }
 
 /* ── MOTOR 3: LIGHTBOX DE IMÁGENES CON ZOOM Y PAN ────────── */
 function loadImageDocument(url) {
     const spinner = document.getElementById('viewerSpinner');
     const spinnerText = document.getElementById('viewerSpinnerText');
-    if (spinner) spinner.style.display = 'flex';
-    if (spinnerText) spinnerText.innerText = 'CARGANDO IMAGEN EN ALTA RESOLUCIÓN...';
-
+    const container = document.getElementById('imageContainer');
     const img = document.getElementById('viewerImage');
+
     imgScale = 1.0;
     imgRotation = 0;
     imgPosX = 0;
     imgPosY = 0;
+    isDraggingImg = false;
     updateImageTransform();
 
-    img.onload = function() {
-        document.getElementById('viewerSpinner').style.display = 'none';
-        document.getElementById('imageContainer').style.display = 'flex';
-        document.getElementById('viewerZoomLabel').innerText = '100%';
-        document.getElementById('viewerStatusInfo').innerText = '✨ Imagen (' + img.naturalWidth + 'x' + img.naturalHeight + 'px)';
-    };
+    const zoomLbl = document.getElementById('viewerZoomLabel');
+    if (zoomLbl) zoomLbl.innerText = '100%';
+
+    // Mostrar de inmediato el contenedor
+    if (container) {
+        container.style.display = 'flex';
+        container.style.cursor = 'grab';
+    }
+
+    function onImageLoaded() {
+        if (spinner) spinner.style.display = 'none';
+        if (container) {
+            container.style.display = 'flex';
+            container.style.cursor = 'grab';
+        }
+        if (zoomLbl) zoomLbl.innerText = '100%';
+        const status = document.getElementById('viewerStatusInfo');
+        if (status) status.innerText = '✨ Imagen (' + (img.naturalWidth || 'HD') + 'x' + (img.naturalHeight || 'HD') + 'px)';
+    }
+
+    img.onload = onImageLoaded;
     img.onerror = function() {
-        viewerSwitchToIframe();
+        if (spinner) spinner.style.display = 'none';
+        if (container) container.style.display = 'flex';
+        const status = document.getElementById('viewerStatusInfo');
+        if (status) status.innerText = '✨ Vista de imagen lista';
     };
+
     img.src = url;
+    if (img.complete && img.naturalWidth > 0) {
+        onImageLoaded();
+    } else {
+        if (spinner) spinner.style.display = 'flex';
+        if (spinnerText) spinnerText.innerText = 'CARGANDO IMAGEN EN ALTA RESOLUCIÓN...';
+    }
 }
 
 function updateImageTransform() {
@@ -2482,6 +2529,7 @@ function updateImageTransform() {
 // Drag & Pan para imágenes cuando están ampliadas
 const imgContainerEl = document.getElementById('imageContainer');
 if (imgContainerEl) {
+    // Arrastre con ratón (Mouse Drag)
     imgContainerEl.addEventListener('mousedown', function(e) {
         if (currentDocType === 'imagen' && imgScale > 1.0) {
             isDraggingImg = true;
@@ -2503,17 +2551,70 @@ if (imgContainerEl) {
     window.addEventListener('mouseup', function() {
         if (isDraggingImg) {
             isDraggingImg = false;
-            if (imgContainerEl) imgContainerEl.style.cursor = 'grab';
+            if (imgContainerEl) imgContainerEl.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
         }
     });
 
+    // Soporte táctil en móviles y tablets (Touch Drag)
+    let touchStartX = 0, touchStartY = 0;
+    imgContainerEl.addEventListener('touchstart', function(e) {
+        if (currentDocType === 'imagen' && imgScale > 1.0 && e.touches.length === 1) {
+            isDraggingImg = true;
+            touchStartX = e.touches[0].clientX - imgPosX;
+            touchStartY = e.touches[0].clientY - imgPosY;
+        }
+    }, { passive: true });
+
+    imgContainerEl.addEventListener('touchmove', function(e) {
+        if (isDraggingImg && currentDocType === 'imagen' && e.touches.length === 1) {
+            imgPosX = e.touches[0].clientX - touchStartX;
+            imgPosY = e.touches[0].clientY - touchStartY;
+            updateImageTransform();
+        }
+    }, { passive: true });
+
+    imgContainerEl.addEventListener('touchend', function() {
+        isDraggingImg = false;
+    });
+
+    // Zoom suave con rueda de ratón (Mouse Wheel) — con pasos controlados
     imgContainerEl.addEventListener('wheel', function(e) {
         if (currentDocType === 'imagen') {
             e.preventDefault();
-            if (e.deltaY < 0) viewerZoomIn();
-            else viewerZoomOut();
+            if (e.deltaY < 0) {
+                if (imgScale < 4.0) {
+                    imgScale = Math.min(4.0, Math.round((imgScale + 0.15) * 100) / 100);
+                }
+            } else {
+                if (imgScale > 0.25) {
+                    imgScale = Math.max(0.25, Math.round((imgScale - 0.15) * 100) / 100);
+                    if (imgScale <= 1.0) { imgPosX = 0; imgPosY = 0; }
+                }
+            }
+            updateImageTransform();
+            const lbl = document.getElementById('viewerZoomLabel');
+            if (lbl) lbl.innerText = Math.round(imgScale * 100) + '%';
+            imgContainerEl.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
         }
     }, { passive: false });
+
+    // Doble clic para alternar zoom rápido (100% <-> 200%)
+    imgContainerEl.addEventListener('dblclick', function(e) {
+        if (currentDocType === 'imagen') {
+            e.preventDefault();
+            if (imgScale > 1.0) {
+                viewerZoomReset();
+            } else {
+                imgScale = 2.0;
+                imgPosX = 0;
+                imgPosY = 0;
+                updateImageTransform();
+                const lbl = document.getElementById('viewerZoomLabel');
+                if (lbl) lbl.innerText = '200%';
+                imgContainerEl.style.cursor = 'grab';
+            }
+        }
+    });
 }
 
 /* ── MOTOR 4: AUDIO, TEXTO Y ARCHIVOS GENÉRICOS ─────────── */
@@ -2566,21 +2667,27 @@ function viewerSwitchToIframe() {
 function viewerZoomIn() {
     if (currentDocType === 'pdf') {
         if (currentPdfZoom < 3.0) {
-            currentPdfZoom = Math.min(3.0, currentPdfZoom + 0.2);
+            currentPdfZoom = Math.min(3.0, Math.round((currentPdfZoom + 0.2) * 10) / 10);
+            const lbl = document.getElementById('viewerZoomLabel');
+            if (lbl) lbl.innerText = Math.round(currentPdfZoom * 100) + '%';
             queuePdfPage(currentPdfPage);
         }
     } else if (currentDocType === 'docx') {
         if (currentDocxZoom < 2.5) {
-            currentDocxZoom = Math.min(2.5, currentDocxZoom + 0.15);
+            currentDocxZoom = Math.min(2.5, Math.round((currentDocxZoom + 0.15) * 100) / 100);
             const w = document.getElementById('docxWrapper');
             if (w) w.style.transform = `scale(${currentDocxZoom})`;
-            document.getElementById('viewerZoomLabel').innerText = Math.round(currentDocxZoom * 100) + '%';
+            const lbl = document.getElementById('viewerZoomLabel');
+            if (lbl) lbl.innerText = Math.round(currentDocxZoom * 100) + '%';
         }
     } else if (currentDocType === 'imagen') {
         if (imgScale < 4.0) {
-            imgScale = Math.min(4.0, imgScale + 0.25);
+            imgScale = Math.min(4.0, Math.round((imgScale + 0.25) * 100) / 100);
             updateImageTransform();
-            document.getElementById('viewerZoomLabel').innerText = Math.round(imgScale * 100) + '%';
+            const lbl = document.getElementById('viewerZoomLabel');
+            if (lbl) lbl.innerText = Math.round(imgScale * 100) + '%';
+            const container = document.getElementById('imageContainer');
+            if (container) container.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
         }
     }
 }
@@ -2588,22 +2695,28 @@ function viewerZoomIn() {
 function viewerZoomOut() {
     if (currentDocType === 'pdf') {
         if (currentPdfZoom > 0.5) {
-            currentPdfZoom = Math.max(0.5, currentPdfZoom - 0.2);
+            currentPdfZoom = Math.max(0.5, Math.round((currentPdfZoom - 0.2) * 10) / 10);
+            const lbl = document.getElementById('viewerZoomLabel');
+            if (lbl) lbl.innerText = Math.round(currentPdfZoom * 100) + '%';
             queuePdfPage(currentPdfPage);
         }
     } else if (currentDocType === 'docx') {
         if (currentDocxZoom > 0.5) {
-            currentDocxZoom = Math.max(0.5, currentDocxZoom - 0.15);
+            currentDocxZoom = Math.max(0.5, Math.round((currentDocxZoom - 0.15) * 100) / 100);
             const w = document.getElementById('docxWrapper');
             if (w) w.style.transform = `scale(${currentDocxZoom})`;
-            document.getElementById('viewerZoomLabel').innerText = Math.round(currentDocxZoom * 100) + '%';
+            const lbl = document.getElementById('viewerZoomLabel');
+            if (lbl) lbl.innerText = Math.round(currentDocxZoom * 100) + '%';
         }
     } else if (currentDocType === 'imagen') {
-        if (imgScale > 0.4) {
-            imgScale = Math.max(0.4, imgScale - 0.25);
+        if (imgScale > 0.25) {
+            imgScale = Math.max(0.25, Math.round((imgScale - 0.25) * 100) / 100);
             if (imgScale <= 1.0) { imgPosX = 0; imgPosY = 0; }
             updateImageTransform();
-            document.getElementById('viewerZoomLabel').innerText = Math.round(imgScale * 100) + '%';
+            const lbl = document.getElementById('viewerZoomLabel');
+            if (lbl) lbl.innerText = Math.round(imgScale * 100) + '%';
+            const container = document.getElementById('imageContainer');
+            if (container) container.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
         }
     }
 }
@@ -2611,37 +2724,49 @@ function viewerZoomOut() {
 function viewerZoomReset() {
     if (currentDocType === 'pdf') {
         currentPdfZoom = 1.0;
+        const lbl = document.getElementById('viewerZoomLabel');
+        if (lbl) lbl.innerText = '100%';
         queuePdfPage(currentPdfPage);
     } else if (currentDocType === 'docx') {
         currentDocxZoom = 1.0;
         const w = document.getElementById('docxWrapper');
         if (w) w.style.transform = 'scale(1)';
-        document.getElementById('viewerZoomLabel').innerText = '100%';
+        const lbl = document.getElementById('viewerZoomLabel');
+        if (lbl) lbl.innerText = '100%';
     } else if (currentDocType === 'imagen') {
         imgScale = 1.0;
         imgPosX = 0;
         imgPosY = 0;
         updateImageTransform();
-        document.getElementById('viewerZoomLabel').innerText = '100%';
+        const lbl = document.getElementById('viewerZoomLabel');
+        if (lbl) lbl.innerText = '100%';
+        const container = document.getElementById('imageContainer');
+        if (container) container.style.cursor = 'grab';
     }
 }
 
 function viewerZoomFit() {
     if (currentDocType === 'pdf') {
         currentPdfZoom = 1.25;
+        const lbl = document.getElementById('viewerZoomLabel');
+        if (lbl) lbl.innerText = '125%';
         queuePdfPage(currentPdfPage);
     } else if (currentDocType === 'docx') {
         currentDocxZoom = 1.0;
         const w = document.getElementById('docxWrapper');
         if (w) w.style.transform = 'scale(1)';
-        document.getElementById('viewerZoomLabel').innerText = '100%';
+        const lbl = document.getElementById('viewerZoomLabel');
+        if (lbl) lbl.innerText = '100%';
     } else if (currentDocType === 'imagen') {
         imgScale = 1.0;
         imgPosX = 0;
         imgPosY = 0;
         imgRotation = 0;
         updateImageTransform();
-        document.getElementById('viewerZoomLabel').innerText = 'Ajustado';
+        const lbl = document.getElementById('viewerZoomLabel');
+        if (lbl) lbl.innerText = '100%';
+        const container = document.getElementById('imageContainer');
+        if (container) container.style.cursor = 'grab';
     }
 }
 
