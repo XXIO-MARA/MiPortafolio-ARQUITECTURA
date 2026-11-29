@@ -1492,8 +1492,8 @@
             </div>
 
             <!-- CONTENEDOR IMÁGENES (LIGHTBOX CON ZOOM Y PAN) -->
-            <div id="imageContainer" style="display:none; width:100%; height:100%; overflow:hidden; position:relative; cursor:grab; align-items:center; justify-content:center; background:#05020c;">
-                <img id="viewerImage" src="" alt="Vista previa" style="max-width:92%; max-height:92%; object-fit:contain; border-radius:8px; box-shadow:0 0 35px rgba(0,243,255,0.3); transition:transform 0.15s ease; user-select:none;" />
+            <div id="imageContainer" style="display:none; width:100%; height:100%; overflow:hidden; position:relative; cursor:grab; align-items:center; justify-content:center; background:#05020c; touch-action:none;">
+                <img id="viewerImage" src="" alt="Vista previa" draggable="false" ondragstart="return false;" style="max-width:92%; max-height:92%; object-fit:contain; border-radius:8px; box-shadow:0 0 35px rgba(0,243,255,0.3); transition:transform 0.12s ease-out; user-select:none; pointer-events:auto;" />
             </div>
 
             <!-- CONTENEDOR AUDIO -->
@@ -2193,10 +2193,28 @@ function resetAllViewerContainers() {
     if (zoomLbl) zoomLbl.innerText = '100%';
 }
 
+function inferDocType(type, url, filename) {
+    let t = (type || '').trim().toLowerCase();
+    const str = ((url || '') + ' ' + (filename || '')).toLowerCase();
+
+    if (t === 'pdf' || str.includes('.pdf')) return 'pdf';
+    if (t === 'docx' || str.includes('.docx')) return 'docx';
+    if (t === 'doc' || str.includes('.doc')) return 'doc';
+    if (t === 'imagen' || t === 'image' || t === 'img' ||
+        str.includes('.png') || str.includes('.jpg') || str.includes('.jpeg') ||
+        str.includes('.webp') || str.includes('.gif') || str.includes('.svg') || str.includes('.bmp') || str.includes('.ico')) {
+        return 'imagen';
+    }
+    if (t === 'audio' || str.includes('.mp3') || str.includes('.wav') || str.includes('.ogg')) return 'audio';
+    if (t === 'texto' || str.includes('.txt') || str.includes('.sql') || str.includes('.java') || str.includes('.json') || str.includes('.xml') || str.includes('.md')) return 'texto';
+
+    return t || 'otro';
+}
+
 function openDocModal(urlVer, title, type, urlDown, originalName) {
     currentActiveUrl   = urlVer;
     currentDownloadUrl = urlDown || urlVer;
-    currentDocType     = (type || 'otro').toLowerCase();
+    currentDocType     = inferDocType(type, urlVer, originalName);
     currentTitle       = title || 'DOCUMENTO';
     currentFileName    = originalName || 'archivo';
 
@@ -2531,7 +2549,7 @@ const imgContainerEl = document.getElementById('imageContainer');
 if (imgContainerEl) {
     // Arrastre con ratón (Mouse Drag)
     imgContainerEl.addEventListener('mousedown', function(e) {
-        if (currentDocType === 'imagen' && imgScale > 1.0) {
+        if (getActiveViewerEngine() === 'imagen' && imgScale > 1.0) {
             isDraggingImg = true;
             startDragX = e.clientX - imgPosX;
             startDragY = e.clientY - imgPosY;
@@ -2541,7 +2559,7 @@ if (imgContainerEl) {
     });
 
     window.addEventListener('mousemove', function(e) {
-        if (isDraggingImg && currentDocType === 'imagen') {
+        if (isDraggingImg && getActiveViewerEngine() === 'imagen') {
             imgPosX = e.clientX - startDragX;
             imgPosY = e.clientY - startDragY;
             updateImageTransform();
@@ -2558,7 +2576,7 @@ if (imgContainerEl) {
     // Soporte táctil en móviles y tablets (Touch Drag)
     let touchStartX = 0, touchStartY = 0;
     imgContainerEl.addEventListener('touchstart', function(e) {
-        if (currentDocType === 'imagen' && imgScale > 1.0 && e.touches.length === 1) {
+        if (getActiveViewerEngine() === 'imagen' && imgScale > 1.0 && e.touches.length === 1) {
             isDraggingImg = true;
             touchStartX = e.touches[0].clientX - imgPosX;
             touchStartY = e.touches[0].clientY - imgPosY;
@@ -2566,7 +2584,7 @@ if (imgContainerEl) {
     }, { passive: true });
 
     imgContainerEl.addEventListener('touchmove', function(e) {
-        if (isDraggingImg && currentDocType === 'imagen' && e.touches.length === 1) {
+        if (isDraggingImg && getActiveViewerEngine() === 'imagen' && e.touches.length === 1) {
             imgPosX = e.touches[0].clientX - touchStartX;
             imgPosY = e.touches[0].clientY - touchStartY;
             updateImageTransform();
@@ -2579,7 +2597,7 @@ if (imgContainerEl) {
 
     // Zoom suave con rueda de ratón (Mouse Wheel) — con pasos controlados
     imgContainerEl.addEventListener('wheel', function(e) {
-        if (currentDocType === 'imagen') {
+        if (getActiveViewerEngine() === 'imagen') {
             e.preventDefault();
             if (e.deltaY < 0) {
                 if (imgScale < 4.0) {
@@ -2600,7 +2618,7 @@ if (imgContainerEl) {
 
     // Doble clic para alternar zoom rápido (100% <-> 200%)
     imgContainerEl.addEventListener('dblclick', function(e) {
-        if (currentDocType === 'imagen') {
+        if (getActiveViewerEngine() === 'imagen') {
             e.preventDefault();
             if (imgScale > 1.0) {
                 viewerZoomReset();
@@ -2664,15 +2682,33 @@ function viewerSwitchToIframe() {
 }
 
 /* ── CONTROLES GLOBALES DE ZOOM Y ROTACIÓN ───────────────── */
+function getActiveViewerEngine() {
+    const imgContainer = document.getElementById('imageContainer');
+    if (imgContainer && imgContainer.style.display !== 'none') return 'imagen';
+
+    const pdfContainer = document.getElementById('pdfCanvasContainer');
+    if (pdfContainer && pdfContainer.style.display !== 'none') return 'pdf';
+
+    const docxContainer = document.getElementById('docxContainer');
+    if (docxContainer && docxContainer.style.display !== 'none') return 'docx';
+
+    if (currentDocType === 'imagen' || currentDocType === 'image' || currentDocType === 'img') return 'imagen';
+    if (currentDocType === 'pdf') return 'pdf';
+    if (currentDocType === 'docx' || currentDocType === 'doc') return 'docx';
+
+    return 'imagen';
+}
+
 function viewerZoomIn() {
-    if (currentDocType === 'pdf') {
+    const engine = getActiveViewerEngine();
+    if (engine === 'pdf') {
         if (currentPdfZoom < 3.0) {
             currentPdfZoom = Math.min(3.0, Math.round((currentPdfZoom + 0.2) * 10) / 10);
             const lbl = document.getElementById('viewerZoomLabel');
             if (lbl) lbl.innerText = Math.round(currentPdfZoom * 100) + '%';
             queuePdfPage(currentPdfPage);
         }
-    } else if (currentDocType === 'docx') {
+    } else if (engine === 'docx') {
         if (currentDocxZoom < 2.5) {
             currentDocxZoom = Math.min(2.5, Math.round((currentDocxZoom + 0.15) * 100) / 100);
             const w = document.getElementById('docxWrapper');
@@ -2680,7 +2716,8 @@ function viewerZoomIn() {
             const lbl = document.getElementById('viewerZoomLabel');
             if (lbl) lbl.innerText = Math.round(currentDocxZoom * 100) + '%';
         }
-    } else if (currentDocType === 'imagen') {
+    } else {
+        // IMAGEN
         if (imgScale < 4.0) {
             imgScale = Math.min(4.0, Math.round((imgScale + 0.25) * 100) / 100);
             updateImageTransform();
@@ -2693,14 +2730,15 @@ function viewerZoomIn() {
 }
 
 function viewerZoomOut() {
-    if (currentDocType === 'pdf') {
+    const engine = getActiveViewerEngine();
+    if (engine === 'pdf') {
         if (currentPdfZoom > 0.5) {
             currentPdfZoom = Math.max(0.5, Math.round((currentPdfZoom - 0.2) * 10) / 10);
             const lbl = document.getElementById('viewerZoomLabel');
             if (lbl) lbl.innerText = Math.round(currentPdfZoom * 100) + '%';
             queuePdfPage(currentPdfPage);
         }
-    } else if (currentDocType === 'docx') {
+    } else if (engine === 'docx') {
         if (currentDocxZoom > 0.5) {
             currentDocxZoom = Math.max(0.5, Math.round((currentDocxZoom - 0.15) * 100) / 100);
             const w = document.getElementById('docxWrapper');
@@ -2708,7 +2746,8 @@ function viewerZoomOut() {
             const lbl = document.getElementById('viewerZoomLabel');
             if (lbl) lbl.innerText = Math.round(currentDocxZoom * 100) + '%';
         }
-    } else if (currentDocType === 'imagen') {
+    } else {
+        // IMAGEN
         if (imgScale > 0.25) {
             imgScale = Math.max(0.25, Math.round((imgScale - 0.25) * 100) / 100);
             if (imgScale <= 1.0) { imgPosX = 0; imgPosY = 0; }
@@ -2722,18 +2761,20 @@ function viewerZoomOut() {
 }
 
 function viewerZoomReset() {
-    if (currentDocType === 'pdf') {
+    const engine = getActiveViewerEngine();
+    if (engine === 'pdf') {
         currentPdfZoom = 1.0;
         const lbl = document.getElementById('viewerZoomLabel');
         if (lbl) lbl.innerText = '100%';
         queuePdfPage(currentPdfPage);
-    } else if (currentDocType === 'docx') {
+    } else if (engine === 'docx') {
         currentDocxZoom = 1.0;
         const w = document.getElementById('docxWrapper');
         if (w) w.style.transform = 'scale(1)';
         const lbl = document.getElementById('viewerZoomLabel');
         if (lbl) lbl.innerText = '100%';
-    } else if (currentDocType === 'imagen') {
+    } else {
+        // IMAGEN 1:1
         imgScale = 1.0;
         imgPosX = 0;
         imgPosY = 0;
@@ -2746,18 +2787,20 @@ function viewerZoomReset() {
 }
 
 function viewerZoomFit() {
-    if (currentDocType === 'pdf') {
-        currentPdfZoom = 1.25;
+    const engine = getActiveViewerEngine();
+    if (engine === 'pdf') {
+        currentPdfZoom = 1.0;
         const lbl = document.getElementById('viewerZoomLabel');
-        if (lbl) lbl.innerText = '125%';
+        if (lbl) lbl.innerText = '100%';
         queuePdfPage(currentPdfPage);
-    } else if (currentDocType === 'docx') {
+    } else if (engine === 'docx') {
         currentDocxZoom = 1.0;
         const w = document.getElementById('docxWrapper');
         if (w) w.style.transform = 'scale(1)';
         const lbl = document.getElementById('viewerZoomLabel');
         if (lbl) lbl.innerText = '100%';
-    } else if (currentDocType === 'imagen') {
+    } else {
+        // IMAGEN: Ajustar completo
         imgScale = 1.0;
         imgPosX = 0;
         imgPosY = 0;
@@ -2767,14 +2810,22 @@ function viewerZoomFit() {
         if (lbl) lbl.innerText = '100%';
         const container = document.getElementById('imageContainer');
         if (container) container.style.cursor = 'grab';
+        const img = document.getElementById('viewerImage');
+        if (img) {
+            img.style.maxWidth = '92%';
+            img.style.maxHeight = '92%';
+            img.style.objectFit = 'contain';
+        }
     }
 }
 
 function viewerRotate() {
-    if (currentDocType === 'pdf') {
+    const engine = getActiveViewerEngine();
+    if (engine === 'pdf') {
         currentPdfRotation = (currentPdfRotation + 90) % 360;
         queuePdfPage(currentPdfPage);
-    } else if (currentDocType === 'imagen') {
+    } else {
+        // IMAGEN
         imgRotation = (imgRotation + 90) % 360;
         updateImageTransform();
     }
