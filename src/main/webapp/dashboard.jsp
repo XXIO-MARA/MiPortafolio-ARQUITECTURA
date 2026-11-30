@@ -415,7 +415,7 @@
         @media (max-width: 768px) {
             #pdfModal .modal-dialog { width: 98% !important; height: 96vh !important; padding: 12px !important; border-radius: 16px !important; }
             #viewerToolbar { flex-direction: column !important; align-items: stretch !important; gap: 6px !important; }
-            #pdfControls, #zoomControls, #extraControls { justify-content: center !important; }
+            #pdfControls, #zoomControls, #pdfToolbarActions, #docToolbarActions, #extraControls { justify-content: center !important; }
             #pdfTitle { max-width: 220px !important; }
         }
 
@@ -1458,30 +1458,37 @@
             </div>
         </div>
 
-        <!-- BARRA DE HERRAMIENTAS INTERACTIVA (PÁGINAS, ZOOM, AJUSTE, GIRO) -->
-        <div id="viewerToolbar" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.04); border:1px solid rgba(216,132,255,0.2); border-radius:12px; padding:6px 14px; margin-bottom:10px; font-family:'Fira Code',monospace; font-size:11px; flex-wrap:wrap; gap:8px;">
+        <!-- BARRA DE HERRAMIENTAS INTERACTIVA Y CONTEXTUAL -->
+        <div id="viewerToolbar" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.04); border:1px solid rgba(216,132,255,0.25); border-radius:12px; padding:6px 14px; margin-bottom:10px; font-family:'Fira Code',monospace; font-size:11px; flex-wrap:wrap; gap:8px;">
             
-            <!-- CONTROLES ESPECÍFICOS DE PDF (PÁGINAS) -->
-            <div id="pdfControls" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <button type="button" onclick="pdfPrevPage()" class="btn-view" style="padding:4px 9px; font-size:11px;" title="Página anterior">&larr; Anterior</button>
-                <span style="color:#d884ff;">Pág <input type="number" id="pdfPageNum" value="1" min="1" style="width:44px; background:rgba(0,0,0,0.5); border:1px solid #00f3ff; color:#fff; text-align:center; border-radius:6px; font-family:'Fira Code',monospace; font-size:11px; padding:2px;" onchange="pdfGoToPage(this.value)"> de <span id="pdfPageCount">1</span></span>
-                <button type="button" onclick="pdfNextPage()" class="btn-view" style="padding:4px 9px; font-size:11px;" title="Página siguiente">Siguiente &rarr;</button>
+            <!-- 1. CONTROLES EXCLUSIVOS DE IMÁGENES: ZOOM, 1:1 REAL, AJUSTAR Y ROTAR -->
+            <div id="zoomControls" style="display:flex; align-items:center; gap:6px;">
+                <button type="button" onclick="viewerZoomOut()" class="btn-down" style="padding:4px 10px; font-size:13px; font-weight:900;" title="Reducir zoom (&minus;)">-</button>
+                <span id="viewerZoomLabel" style="color:#00f3ff; font-weight:800; min-width:54px; text-align:center; font-size:12px;">100%</span>
+                <button type="button" onclick="viewerZoomIn()" class="btn-down" style="padding:4px 10px; font-size:13px; font-weight:900;" title="Aumentar zoom (+)">+</button>
+                <button type="button" onclick="viewerZoomReset()" class="btn-down" style="padding:4px 10px; font-size:11px; font-weight:700;" title="Tamaño real 100% píxel (1:1)">1:1</button>
+                <button type="button" onclick="viewerZoomFit()" class="btn-view" style="padding:4px 11px; font-size:11px; font-weight:700;" title="Reajustar y encajar imagen perfectamente en la ventana">&#x26F6; Ajustar</button>
+                <button type="button" id="btnRotate" onclick="viewerRotate()" class="btn-down" style="padding:4px 10px; font-size:11px; font-weight:700;" title="Rotar imagen 90°">&#x21BB; 90&deg;</button>
             </div>
 
-            <!-- CONTROLES UNIVERSALES DE ZOOM -->
-            <div id="zoomControls" style="display:flex; align-items:center; gap:6px;">
-                <button type="button" onclick="viewerZoomOut()" class="btn-down" style="padding:4px 9px; font-size:12px; font-weight:900;" title="Reducir zoom (&minus;)">-</button>
-                <span id="viewerZoomLabel" style="color:#00f3ff; font-weight:800; min-width:48px; text-align:center;">100%</span>
-                <button type="button" onclick="viewerZoomIn()" class="btn-down" style="padding:4px 9px; font-size:12px; font-weight:900;" title="Aumentar zoom (+)">+</button>
-                <button type="button" onclick="viewerZoomReset()" class="btn-down" style="padding:4px 9px; font-size:10.5px;" title="Restablecer tamaño normal (100%)">1:1</button>
-                <button type="button" onclick="viewerZoomFit()" class="btn-view" style="padding:4px 9px; font-size:10.5px;" title="Ajustar al contenedor">&#x26F6; Ajustar</button>
-                <button type="button" id="btnRotate" onclick="viewerRotate()" class="btn-down" style="padding:4px 9px; font-size:11px;" title="Rotar documento o imagen 90°">&#x21BB; 90&deg;</button>
+            <!-- 2. ACCIONES RÁPIDAS EXCLUSIVAS DE PDF -->
+            <div id="pdfToolbarActions" style="display:none; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="color:#00f3ff; font-weight:700; background:rgba(0,243,255,0.1); border:1px solid #00f3ff; padding:3px 8px; border-radius:6px; font-size:10px;">&#128196; VISOR PDF NATIVO HD</span>
+                <button type="button" onclick="togglePdfViewerEngine()" class="btn-down" style="padding:4px 9px; font-size:10.5px; border-color:#00f3ff; color:#00f3ff;" title="Alternar entre motor nativo y visor web">&#127760; Alternar Visor Google</button>
+                <a id="pdfToolbarDownload" href="#" class="btn-down" style="padding:4px 9px; font-size:10.5px;" title="Descargar documento PDF">&#128229; Descargar PDF</a>
+            </div>
+
+            <!-- 3. ACCIONES RÁPIDAS EXCLUSIVAS DE WORD (.DOCX / .DOC) -->
+            <div id="docToolbarActions" style="display:none; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="color:#38bdf8; font-weight:700; background:rgba(56,189,248,0.1); border:1px solid #38bdf8; padding:3px 8px; border-radius:6px; font-size:10px;">&#128221; WORD EN LÍNEA</span>
+                <button type="button" onclick="switchDocEngine('google')" class="btn-down" style="padding:4px 9px; font-size:10.5px; border-color:#38bdf8; color:#38bdf8;" title="Ver mediante Google Docs Viewer">&#128196; Google Docs</button>
+                <button type="button" onclick="switchDocEngine('office')" class="btn-down" style="padding:4px 9px; font-size:10.5px; border-color:#d884ff; color:#d884ff;" title="Ver mediante Microsoft Office Web">&#128187; Office 365</button>
+                <a id="docToolbarDownload" href="#" class="btn-down" style="padding:4px 9px; font-size:10.5px;" title="Descargar archivo Word original">&#128229; Descargar Word</a>
             </div>
 
             <!-- MODO DE VISUALIZACIÓN / INFORMACIÓN -->
             <div id="extraControls" style="display:flex; align-items:center; gap:8px;">
-                <span id="viewerStatusInfo" style="color:#a855f7; font-size:10px;">&#10024; Motor de Visualización Nativo</span>
-                <button type="button" id="btnToggleOffice" onclick="toggleOfficeEmbed()" class="btn-down" style="display:none; padding:4px 8px; font-size:10px; border-color:#d884ff;" title="Alternar visor web de Office">&#128187; Visor Office Web</button>
+                <span id="viewerStatusInfo" style="color:#cba6f7; font-size:10.5px;">&#10024; Motor de Visualización Listo</span>
             </div>
         </div>
 
@@ -2174,6 +2181,9 @@ let imgPosY            = 0;
 let isDraggingImg      = false;
 let startDragX         = 0;
 let startDragY         = 0;
+let isImageNatural1to1 = false;
+let currentPdfMode     = 'native';
+let currentDocEngine   = 'google';
 
 function resetAllViewerContainers() {
     const ids = [
@@ -2194,12 +2204,18 @@ function resetAllViewerContainers() {
     if (img) {
         img.onload = null;
         img.onerror = null;
+        img.style.maxWidth = '92%';
+        img.style.maxHeight = '92%';
+        img.style.width = 'auto';
+        img.style.height = 'auto';
+        img.style.objectFit = 'contain';
     }
     imgScale = 1.0;
     imgRotation = 0;
     imgPosX = 0;
     imgPosY = 0;
     isDraggingImg = false;
+    isImageNatural1to1 = false;
     updateImageTransform();
 
     const zoomLbl = document.getElementById('viewerZoomLabel');
@@ -2251,18 +2267,16 @@ function openDocModal(urlVer, title, type, urlDown, originalName) {
     const genDownBtn = document.getElementById('genericDownloadBtn');
     if (genDownBtn) genDownBtn.href = currentDownloadUrl;
 
-    // 3. Ajustar badge de tipo e icono
+    // 3. Ajustar paneles contextuales de la barra de herramientas
     const badge = document.getElementById('viewerTypeBadge');
     const typeIcon = document.getElementById('viewerTypeIcon');
-    const pdfControls = document.getElementById('pdfControls');
     const zoomControls = document.getElementById('zoomControls');
-    const btnRotate = document.getElementById('btnRotate');
-    const btnOffice = document.getElementById('btnToggleOffice');
+    const pdfToolbarActions = document.getElementById('pdfToolbarActions');
+    const docToolbarActions = document.getElementById('docToolbarActions');
 
-    if (btnOffice) btnOffice.style.display = 'none';
-    if (pdfControls) pdfControls.style.display = (currentDocType === 'pdf') ? 'flex' : 'none';
-    if (zoomControls) zoomControls.style.display = (currentDocType === 'pdf' || currentDocType === 'docx' || currentDocType === 'imagen') ? 'flex' : 'none';
-    if (btnRotate) btnRotate.style.display = (currentDocType === 'pdf' || currentDocType === 'imagen') ? 'inline-flex' : 'none';
+    if (zoomControls) zoomControls.style.display = (currentDocType === 'imagen') ? 'flex' : 'none';
+    if (pdfToolbarActions) pdfToolbarActions.style.display = (currentDocType === 'pdf') ? 'flex' : 'none';
+    if (docToolbarActions) docToolbarActions.style.display = (currentDocType === 'docx' || currentDocType === 'doc') ? 'flex' : 'none';
 
     // Abrir ventana modal
     const modal = document.getElementById('pdfModal');
@@ -2270,7 +2284,7 @@ function openDocModal(urlVer, title, type, urlDown, originalName) {
 
     resetAllViewerContainers();
 
-    // 4. Enrutar según el formato
+    // 4. Enrutar según el formato con carga ultra veloz
     if (currentDocType === 'pdf') {
         if (badge) { badge.innerText = 'PDF ACADÉMICO'; badge.style.color = '#00f3ff'; badge.style.borderColor = '#00f3ff'; }
         if (typeIcon) typeIcon.innerHTML = '&#128196;';
@@ -2278,12 +2292,11 @@ function openDocModal(urlVer, title, type, urlDown, originalName) {
     } else if (currentDocType === 'docx') {
         if (badge) { badge.innerText = 'WORD (.DOCX)'; badge.style.color = '#38bdf8'; badge.style.borderColor = '#38bdf8'; }
         if (typeIcon) typeIcon.innerHTML = '&#128221;';
-        if (btnOffice) btnOffice.style.display = 'inline-flex';
         loadDocxDocument(urlVer);
     } else if (currentDocType === 'doc') {
         if (badge) { badge.innerText = 'WORD (.DOC)'; badge.style.color = '#38bdf8'; badge.style.borderColor = '#38bdf8'; }
         if (typeIcon) typeIcon.innerHTML = '&#128221;';
-        loadDocLegacyOrOffice(urlVer);
+        loadDocxDocument(urlVer);
     } else if (currentDocType === 'imagen') {
         if (badge) { badge.innerText = 'IMAGEN ALTA RES'; badge.style.color = '#ff66b2'; badge.style.borderColor = '#ff66b2'; }
         if (typeIcon) typeIcon.innerHTML = '&#128444;&#65039;';
@@ -2314,192 +2327,118 @@ function openPdfModal(url, title) {
     openDocModal(url, title, 'pdf', url, 'Documento.pdf');
 }
 
-/* ── MOTOR 1: VISOR PDF CON PDF.JS ───────────────────────── */
+/* ── MOTOR 1: VISOR PDF DE ALTO RENDIMIENTO (INSTANTÁNEO) ── */
 function loadPdfDocument(url) {
     const spinner = document.getElementById('viewerSpinner');
     const spinnerText = document.getElementById('viewerSpinnerText');
-    if (spinner) { spinner.style.display = 'flex'; }
-    if (spinnerText) { spinnerText.innerText = 'CARGANDO PDF CON MOTOR DE ALTA DEFINICIÓN...'; }
+    if (spinner) spinner.style.display = 'flex';
+    if (spinnerText) spinnerText.innerText = 'ABRIENDO PDF EN MOTOR NATIVO ULTRA RÁPIDO...';
 
-    currentPdfPage = 1;
-    currentPdfZoom = 1.15;
-    currentPdfRotation = 0;
-    document.getElementById('viewerZoomLabel').innerText = Math.round(currentPdfZoom * 100) + '%';
+    const frame = document.getElementById('pdfFrame');
+    const fullUrl = url.startsWith('http') ? url : (window.location.origin + url);
+    currentPdfMode = 'native';
 
-    if (!window.pdfjsLib) {
-        console.warn("PDF.js no disponible, usando respaldo embebido.");
-        viewerSwitchToIframe();
-        return;
-    }
+    // Carga progresiva instantánea nativa con barra y ajuste automático
+    frame.src = fullUrl + '#view=FitH&toolbar=1';
+    frame.style.display = 'block';
 
-    const loadingTask = pdfjsLib.getDocument(url);
-    loadingTask.promise.then(function(pdfDoc) {
-        currentPdfDoc = pdfDoc;
-        currentPdfTotal = pdfDoc.numPages;
-        document.getElementById('pdfPageCount').innerText = currentPdfTotal;
-        document.getElementById('pdfPageNum').max = currentPdfTotal;
-        renderPdfPage(1);
-        document.getElementById('viewerStatusInfo').innerText = '✨ PDF Renderizado (' + currentPdfTotal + ' páginas)';
-    }).catch(function(error) {
-        console.warn("Fallo al procesar con PDF.js:", error);
-        viewerSwitchToIframe();
-    });
+    frame.onload = function() {
+        if (spinner) spinner.style.display = 'none';
+        const st = document.getElementById('viewerStatusInfo');
+        if (st) st.innerText = '✨ Visor PDF Nativo de Alta Definición Activo';
+    };
+
+    // Respaldo de seguridad para retirar spinner en menos de 350ms
+    setTimeout(function() {
+        if (spinner) spinner.style.display = 'none';
+        const st = document.getElementById('viewerStatusInfo');
+        if (st) st.innerText = '✨ Visor PDF Nativo de Alta Definición Activo';
+    }, 350);
+
+    const downA = document.getElementById('pdfToolbarDownload');
+    if (downA) downA.href = currentDownloadUrl;
 }
 
-function renderPdfPage(num) {
-    if (!currentPdfDoc) return;
-    isPdfRendering = true;
+function togglePdfViewerEngine() {
+    const frame = document.getElementById('pdfFrame');
+    const fullUrl = currentActiveUrl.startsWith('http') ? currentActiveUrl : (window.location.origin + currentActiveUrl);
+    const spinner = document.getElementById('viewerSpinner');
+    if (spinner) spinner.style.display = 'flex';
 
-    currentPdfDoc.getPage(num).then(function(page) {
-        const wrapper = document.getElementById('pdfPagesWrapper');
-        wrapper.innerHTML = '';
-
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        wrapper.appendChild(canvas);
-
-        const viewport = page.getViewport({ scale: currentPdfZoom, rotation: currentPdfRotation });
-        const pixelRatio = window.devicePixelRatio || 1;
-
-        canvas.width  = Math.floor(viewport.width * pixelRatio);
-        canvas.height = Math.floor(viewport.height * pixelRatio);
-        canvas.style.width  = Math.floor(viewport.width) + "px";
-        canvas.style.height = Math.floor(viewport.height) + "px";
-
-        const transform = (pixelRatio !== 1) ? [pixelRatio, 0, 0, pixelRatio, 0, 0] : null;
-        const renderContext = {
-            canvasContext: ctx,
-            transform: transform,
-            viewport: viewport
-        };
-
-        const renderTask = page.render(renderContext);
-        renderTask.promise.then(function() {
-            isPdfRendering = false;
-            if (pendingPdfPage !== null) {
-                renderPdfPage(pendingPdfPage);
-                pendingPdfPage = null;
-            }
-        });
-
-        document.getElementById('pdfPageNum').value = num;
-        document.getElementById('viewerZoomLabel').innerText = Math.round(currentPdfZoom * 100) + '%';
-        document.getElementById('viewerSpinner').style.display = 'none';
-        document.getElementById('pdfCanvasContainer').style.display = 'block';
-    }).catch(function(err) {
-        console.error("Error al renderizar página PDF:", err);
-        viewerSwitchToIframe();
-    });
-}
-
-function queuePdfPage(num) {
-    if (isPdfRendering) {
-        pendingPdfPage = num;
+    if (currentPdfMode === 'native') {
+        currentPdfMode = 'google';
+        frame.src = 'https://docs.google.com/viewer?url=' + encodeURIComponent(fullUrl) + '&embedded=true';
+        document.getElementById('viewerStatusInfo').innerText = '✨ Visor Google Docs Activo';
     } else {
-        renderPdfPage(num);
+        currentPdfMode = 'native';
+        frame.src = fullUrl + '#view=FitH&toolbar=1';
+        document.getElementById('viewerStatusInfo').innerText = '✨ Visor PDF Nativo Activo';
     }
+
+    setTimeout(function() {
+        if (spinner) spinner.style.display = 'none';
+    }, 500);
 }
 
-function pdfPrevPage() {
-    if (!currentPdfDoc || currentPdfPage <= 1) return;
-    currentPdfPage--;
-    queuePdfPage(currentPdfPage);
-}
-
-function pdfNextPage() {
-    if (!currentPdfDoc || currentPdfPage >= currentPdfTotal) return;
-    currentPdfPage++;
-    queuePdfPage(currentPdfPage);
-}
-
-function pdfGoToPage(val) {
-    if (!currentPdfDoc) return;
-    let p = parseInt(val);
-    if (isNaN(p) || p < 1) p = 1;
-    if (p > currentPdfTotal) p = currentPdfTotal;
-    currentPdfPage = p;
-    queuePdfPage(p);
-}
-
-/* ── MOTOR 2: VISOR WORD (.DOCX) CON DOCX-PREVIEW ───────── */
+/* ── MOTOR 2: VISOR WORD (.DOCX / .DOC) DE ALTA FIDELIDAD ── */
 function loadDocxDocument(url) {
     const spinner = document.getElementById('viewerSpinner');
     const spinnerText = document.getElementById('viewerSpinnerText');
     if (spinner) spinner.style.display = 'flex';
-    if (spinnerText) spinnerText.innerText = 'PROCESANDO DOCUMENTO WORD (.DOCX)...';
+    if (spinnerText) spinnerText.innerText = 'ABRIENDO DOCUMENTO WORD EN ALTA VELOCIDAD...';
 
-    const wrapper = document.getElementById('docxWrapper');
-    if (wrapper) {
-        wrapper.innerHTML = '';
-        currentDocxZoom = 1.0;
-        wrapper.style.transform = 'scale(1)';
-    }
-
-    fetch(url)
-        .then(function(res) {
-            if (!res.ok) throw new Error("Error HTTP " + res.status);
-            return res.blob();
-        })
-        .then(function(blob) {
-            if (window.docx && docx.renderAsync) {
-                return docx.renderAsync(blob, wrapper, null, {
-                    className: 'docx-preview-rendered',
-                    inWrapper: true,
-                    ignoreWidth: false,
-                    ignoreHeight: false,
-                    breakPages: true
-                });
-            } else {
-                throw new Error("Librería docx-preview no disponible");
-            }
-        })
-        .then(function() {
-            document.getElementById('viewerSpinner').style.display = 'none';
-            document.getElementById('docxContainer').style.display = 'block';
-            document.getElementById('viewerZoomLabel').innerText = '100%';
-            document.getElementById('viewerStatusInfo').innerText = '✨ Documento Word Renderizado en Alta Fidelidad';
-        })
-        .catch(function(err) {
-            console.warn("Fallo renderizado cliente docx:", err);
-            loadDocLegacyOrOffice(url);
-        });
-}
-
-function loadDocLegacyOrOffice(url) {
     const fullUrl = url.startsWith('http') ? url : (window.location.origin + url);
+    const frame = document.getElementById('pdfFrame');
 
-    // Si estamos en localhost, los visores de Microsoft/Google no tienen acceso a la IP local privada
+    const downA = document.getElementById('docToolbarDownload');
+    if (downA) downA.href = currentDownloadUrl;
+
+    // Si estamos en localhost, advertir que las suites en la nube requieren dominio público
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        document.getElementById('viewerSpinner').style.display = 'none';
+        if (spinner) spinner.style.display = 'none';
         document.getElementById('genericFileName').innerText = currentFileName || 'Documento Word';
         document.getElementById('genericContainer').style.display = 'flex';
-        document.getElementById('viewerStatusInfo').innerText = 'Documento Word listo para descarga';
-    } else {
-        // En Render / Dominio Público: usar el visor oficial Office Web
-        const officeUrl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(fullUrl);
-        const frame = document.getElementById('pdfFrame');
-        frame.src = officeUrl;
-        document.getElementById('viewerSpinner').style.display = 'none';
-        frame.style.display = 'block';
-        document.getElementById('viewerStatusInfo').innerText = 'Visor Microsoft Office Web';
-        const zoomControls = document.getElementById('zoomControls');
-        if (zoomControls) zoomControls.style.display = 'none';
+        document.getElementById('viewerStatusInfo').innerText = '✨ Documento Word listo para descarga';
+        return;
     }
-}
 
-function toggleOfficeEmbed() {
-    const fullUrl = currentActiveUrl.startsWith('http') ? currentActiveUrl : (window.location.origin + currentActiveUrl);
-    const officeUrl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(fullUrl);
-    resetAllViewerContainers();
-    const frame = document.getElementById('pdfFrame');
-    frame.src = officeUrl;
+    // En dominio público (Render): usar Google Docs Viewer por defecto (rápido y soporta .doc y .docx)
+    currentDocEngine = 'google';
+    frame.src = 'https://docs.google.com/viewer?url=' + encodeURIComponent(fullUrl) + '&embedded=true';
     frame.style.display = 'block';
-    document.getElementById('viewerStatusInfo').innerText = 'Visor Microsoft Office 365 Web';
-    const zoomControls = document.getElementById('zoomControls');
-    if (zoomControls) zoomControls.style.display = 'none';
+
+    frame.onload = function() {
+        if (spinner) spinner.style.display = 'none';
+        document.getElementById('viewerStatusInfo').innerText = '✨ Documento Word cargado en Google Docs';
+    };
+
+    setTimeout(function() {
+        if (spinner) spinner.style.display = 'none';
+    }, 600);
 }
 
-/* ── MOTOR 3: LIGHTBOX DE IMÁGENES CON ZOOM Y PAN ────────── */
+function switchDocEngine(engine) {
+    const frame = document.getElementById('pdfFrame');
+    const fullUrl = currentActiveUrl.startsWith('http') ? currentActiveUrl : (window.location.origin + currentActiveUrl);
+    const spinner = document.getElementById('viewerSpinner');
+    if (spinner) spinner.style.display = 'flex';
+
+    if (engine === 'office') {
+        currentDocEngine = 'office';
+        frame.src = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(fullUrl);
+        document.getElementById('viewerStatusInfo').innerText = '✨ Visor Microsoft Office 365 Web';
+    } else {
+        currentDocEngine = 'google';
+        frame.src = 'https://docs.google.com/viewer?url=' + encodeURIComponent(fullUrl) + '&embedded=true';
+        document.getElementById('viewerStatusInfo').innerText = '✨ Visor Google Docs';
+    }
+
+    setTimeout(function() {
+        if (spinner) spinner.style.display = 'none';
+    }, 600);
+}
+
+/* ── MOTOR 3: LIGHTBOX DE IMÁGENES CON ZOOM, PAN, 1:1 Y AJUSTAR ── */
 function loadImageDocument(url) {
     const spinner = document.getElementById('viewerSpinner');
     const spinnerText = document.getElementById('viewerSpinnerText');
@@ -2511,18 +2450,27 @@ function loadImageDocument(url) {
     imgPosX = 0;
     imgPosY = 0;
     isDraggingImg = false;
+    isImageNatural1to1 = false;
+
+    // Restaurar estilos iniciales de ajuste perfecto
+    if (img) {
+        img.style.maxWidth = '92%';
+        img.style.maxHeight = '92%';
+        img.style.width = 'auto';
+        img.style.height = 'auto';
+        img.style.objectFit = 'contain';
+    }
     updateImageTransform();
 
     const zoomLbl = document.getElementById('viewerZoomLabel');
     if (zoomLbl) zoomLbl.innerText = '100%';
 
-    // Mostrar de inmediato el contenedor
     if (container) {
         container.style.display = 'flex';
         container.style.cursor = 'grab';
     }
 
-    function onImageLoaded() {
+    function onImageReady() {
         if (spinner) spinner.style.display = 'none';
         if (container) {
             container.style.display = 'flex';
@@ -2530,23 +2478,25 @@ function loadImageDocument(url) {
         }
         if (zoomLbl) zoomLbl.innerText = '100%';
         const status = document.getElementById('viewerStatusInfo');
-        if (status) status.innerText = '✨ Imagen (' + (img.naturalWidth || 'HD') + 'x' + (img.naturalHeight || 'HD') + 'px)';
+        if (status) {
+            status.innerText = '✨ Imagen (' + (img.naturalWidth || 'HD') + 'x' + (img.naturalHeight || 'HD') + 'px) • Ajuste Perfecto';
+        }
     }
 
-    img.onload = onImageLoaded;
+    img.onload = onImageReady;
     img.onerror = function() {
         if (spinner) spinner.style.display = 'none';
         if (container) container.style.display = 'flex';
         const status = document.getElementById('viewerStatusInfo');
-        if (status) status.innerText = '✨ Vista de imagen lista';
+        if (status) status.innerText = '✨ Imagen lista para visualización';
     };
 
     img.src = url;
     if (img.complete && img.naturalWidth > 0) {
-        onImageLoaded();
+        onImageReady();
     } else {
         if (spinner) spinner.style.display = 'flex';
-        if (spinnerText) spinnerText.innerText = 'CARGANDO IMAGEN EN ALTA RESOLUCIÓN...';
+        if (spinnerText) spinnerText.innerText = 'CARGANDO IMAGEN EN ALTA DEFINICIÓN...';
     }
 }
 
@@ -2557,12 +2507,12 @@ function updateImageTransform() {
     }
 }
 
-// Drag & Pan para imágenes cuando están ampliadas
+// Drag & Pan para imágenes cuando están ampliadas o en 1:1
 const imgContainerEl = document.getElementById('imageContainer');
 if (imgContainerEl) {
     // Arrastre con ratón (Mouse Drag)
     imgContainerEl.addEventListener('mousedown', function(e) {
-        if (getActiveViewerEngine() === 'imagen' && imgScale > 1.0) {
+        if (imgScale > 1.0 || isImageNatural1to1) {
             isDraggingImg = true;
             startDragX = e.clientX - imgPosX;
             startDragY = e.clientY - imgPosY;
@@ -2572,7 +2522,7 @@ if (imgContainerEl) {
     });
 
     window.addEventListener('mousemove', function(e) {
-        if (isDraggingImg && getActiveViewerEngine() === 'imagen') {
+        if (isDraggingImg) {
             imgPosX = e.clientX - startDragX;
             imgPosY = e.clientY - startDragY;
             updateImageTransform();
@@ -2582,14 +2532,14 @@ if (imgContainerEl) {
     window.addEventListener('mouseup', function() {
         if (isDraggingImg) {
             isDraggingImg = false;
-            if (imgContainerEl) imgContainerEl.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
+            if (imgContainerEl) imgContainerEl.style.cursor = (imgScale > 1.0 || isImageNatural1to1) ? 'grab' : 'default';
         }
     });
 
     // Soporte táctil en móviles y tablets (Touch Drag)
     let touchStartX = 0, touchStartY = 0;
     imgContainerEl.addEventListener('touchstart', function(e) {
-        if (getActiveViewerEngine() === 'imagen' && imgScale > 1.0 && e.touches.length === 1) {
+        if ((imgScale > 1.0 || isImageNatural1to1) && e.touches.length === 1) {
             isDraggingImg = true;
             touchStartX = e.touches[0].clientX - imgPosX;
             touchStartY = e.touches[0].clientY - imgPosY;
@@ -2597,7 +2547,7 @@ if (imgContainerEl) {
     }, { passive: true });
 
     imgContainerEl.addEventListener('touchmove', function(e) {
-        if (isDraggingImg && getActiveViewerEngine() === 'imagen' && e.touches.length === 1) {
+        if (isDraggingImg && e.touches.length === 1) {
             imgPosX = e.touches[0].clientX - touchStartX;
             imgPosY = e.touches[0].clientY - touchStartY;
             updateImageTransform();
@@ -2608,42 +2558,32 @@ if (imgContainerEl) {
         isDraggingImg = false;
     });
 
-    // Zoom suave con rueda de ratón (Mouse Wheel) — con pasos controlados
+    // Zoom suave con rueda de ratón (Mouse Wheel)
     imgContainerEl.addEventListener('wheel', function(e) {
-        if (getActiveViewerEngine() === 'imagen') {
-            e.preventDefault();
-            if (e.deltaY < 0) {
-                if (imgScale < 4.0) {
-                    imgScale = Math.min(4.0, Math.round((imgScale + 0.15) * 100) / 100);
-                }
-            } else {
-                if (imgScale > 0.25) {
-                    imgScale = Math.max(0.25, Math.round((imgScale - 0.15) * 100) / 100);
-                    if (imgScale <= 1.0) { imgPosX = 0; imgPosY = 0; }
-                }
-            }
-            updateImageTransform();
-            const lbl = document.getElementById('viewerZoomLabel');
-            if (lbl) lbl.innerText = Math.round(imgScale * 100) + '%';
-            imgContainerEl.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
+        e.preventDefault();
+        if (e.deltaY < 0) {
+            viewerZoomIn();
+        } else {
+            viewerZoomOut();
         }
     }, { passive: false });
 
-    // Doble clic para alternar zoom rápido (100% <-> 200%)
+    // Doble clic para alternar zoom rápido (Ajustar <-> 200%)
     imgContainerEl.addEventListener('dblclick', function(e) {
-        if (getActiveViewerEngine() === 'imagen') {
-            e.preventDefault();
-            if (imgScale > 1.0) {
-                viewerZoomReset();
-            } else {
-                imgScale = 2.0;
-                imgPosX = 0;
-                imgPosY = 0;
-                updateImageTransform();
-                const lbl = document.getElementById('viewerZoomLabel');
-                if (lbl) lbl.innerText = '200%';
-                imgContainerEl.style.cursor = 'grab';
-            }
+        e.preventDefault();
+        if (imgScale > 1.0 || isImageNatural1to1) {
+            viewerZoomFit();
+        } else {
+            isImageNatural1to1 = false;
+            imgScale = 2.0;
+            imgPosX = 0;
+            imgPosY = 0;
+            updateImageTransform();
+            const lbl = document.getElementById('viewerZoomLabel');
+            if (lbl) lbl.innerText = '200%';
+            imgContainerEl.style.cursor = 'grab';
+            const st = document.getElementById('viewerStatusInfo');
+            if (st) st.innerText = '✨ Zoom Rápido: 200%';
         }
     });
 }
@@ -2694,154 +2634,101 @@ function viewerSwitchToIframe() {
     document.getElementById('viewerStatusInfo').innerText = 'Visor de Respaldo Embebido';
 }
 
-/* ── CONTROLES GLOBALES DE ZOOM Y ROTACIÓN ───────────────── */
-function getActiveViewerEngine() {
-    const imgContainer = document.getElementById('imageContainer');
-    if (imgContainer && imgContainer.style.display !== 'none') return 'imagen';
-
-    const pdfContainer = document.getElementById('pdfCanvasContainer');
-    if (pdfContainer && pdfContainer.style.display !== 'none') return 'pdf';
-
-    const docxContainer = document.getElementById('docxContainer');
-    if (docxContainer && docxContainer.style.display !== 'none') return 'docx';
-
-    if (currentDocType === 'imagen' || currentDocType === 'image' || currentDocType === 'img') return 'imagen';
-    if (currentDocType === 'pdf') return 'pdf';
-    if (currentDocType === 'docx' || currentDocType === 'doc') return 'docx';
-
-    return 'imagen';
-}
-
+/* ── CONTROLES INTERACTIVOS DE IMAGEN (ZOOM, 1:1, AJUSTAR Y ROTAR) ── */
 function viewerZoomIn() {
-    const engine = getActiveViewerEngine();
-    if (engine === 'pdf') {
-        if (currentPdfZoom < 3.0) {
-            currentPdfZoom = Math.min(3.0, Math.round((currentPdfZoom + 0.2) * 10) / 10);
-            const lbl = document.getElementById('viewerZoomLabel');
-            if (lbl) lbl.innerText = Math.round(currentPdfZoom * 100) + '%';
-            queuePdfPage(currentPdfPage);
-        }
-    } else if (engine === 'docx') {
-        if (currentDocxZoom < 2.5) {
-            currentDocxZoom = Math.min(2.5, Math.round((currentDocxZoom + 0.15) * 100) / 100);
-            const w = document.getElementById('docxWrapper');
-            if (w) w.style.transform = `scale(${currentDocxZoom})`;
-            const lbl = document.getElementById('viewerZoomLabel');
-            if (lbl) lbl.innerText = Math.round(currentDocxZoom * 100) + '%';
-        }
-    } else {
-        // IMAGEN
-        if (imgScale < 4.0) {
-            imgScale = Math.min(4.0, Math.round((imgScale + 0.25) * 100) / 100);
-            updateImageTransform();
-            const lbl = document.getElementById('viewerZoomLabel');
-            if (lbl) lbl.innerText = Math.round(imgScale * 100) + '%';
-            const container = document.getElementById('imageContainer');
-            if (container) container.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
-        }
+    isImageNatural1to1 = false;
+    const img = document.getElementById('viewerImage');
+    if (img) {
+        img.style.maxWidth = '92%';
+        img.style.maxHeight = '92%';
+    }
+    if (imgScale < 5.0) {
+        imgScale = Math.min(5.0, Math.round((imgScale + 0.25) * 100) / 100);
+        updateImageTransform();
+        const lbl = document.getElementById('viewerZoomLabel');
+        if (lbl) lbl.innerText = Math.round(imgScale * 100) + '%';
+        const container = document.getElementById('imageContainer');
+        if (container) container.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
+        const st = document.getElementById('viewerStatusInfo');
+        if (st) st.innerText = '✨ Zoom: ' + Math.round(imgScale * 100) + '%';
     }
 }
 
 function viewerZoomOut() {
-    const engine = getActiveViewerEngine();
-    if (engine === 'pdf') {
-        if (currentPdfZoom > 0.5) {
-            currentPdfZoom = Math.max(0.5, Math.round((currentPdfZoom - 0.2) * 10) / 10);
-            const lbl = document.getElementById('viewerZoomLabel');
-            if (lbl) lbl.innerText = Math.round(currentPdfZoom * 100) + '%';
-            queuePdfPage(currentPdfPage);
+    isImageNatural1to1 = false;
+    const img = document.getElementById('viewerImage');
+    if (img) {
+        img.style.maxWidth = '92%';
+        img.style.maxHeight = '92%';
+    }
+    if (imgScale > 0.25) {
+        imgScale = Math.max(0.25, Math.round((imgScale - 0.25) * 100) / 100);
+        if (imgScale <= 1.0) {
+            imgPosX = 0;
+            imgPosY = 0;
         }
-    } else if (engine === 'docx') {
-        if (currentDocxZoom > 0.5) {
-            currentDocxZoom = Math.max(0.5, Math.round((currentDocxZoom - 0.15) * 100) / 100);
-            const w = document.getElementById('docxWrapper');
-            if (w) w.style.transform = `scale(${currentDocxZoom})`;
-            const lbl = document.getElementById('viewerZoomLabel');
-            if (lbl) lbl.innerText = Math.round(currentDocxZoom * 100) + '%';
-        }
-    } else {
-        // IMAGEN
-        if (imgScale > 0.25) {
-            imgScale = Math.max(0.25, Math.round((imgScale - 0.25) * 100) / 100);
-            if (imgScale <= 1.0) { imgPosX = 0; imgPosY = 0; }
-            updateImageTransform();
-            const lbl = document.getElementById('viewerZoomLabel');
-            if (lbl) lbl.innerText = Math.round(imgScale * 100) + '%';
-            const container = document.getElementById('imageContainer');
-            if (container) container.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
-        }
+        updateImageTransform();
+        const lbl = document.getElementById('viewerZoomLabel');
+        if (lbl) lbl.innerText = Math.round(imgScale * 100) + '%';
+        const container = document.getElementById('imageContainer');
+        if (container) container.style.cursor = (imgScale > 1.0) ? 'grab' : 'default';
+        const st = document.getElementById('viewerStatusInfo');
+        if (st) st.innerText = '✨ Zoom: ' + Math.round(imgScale * 100) + '%';
     }
 }
 
 function viewerZoomReset() {
-    const engine = getActiveViewerEngine();
-    if (engine === 'pdf') {
-        currentPdfZoom = 1.0;
-        const lbl = document.getElementById('viewerZoomLabel');
-        if (lbl) lbl.innerText = '100%';
-        queuePdfPage(currentPdfPage);
-    } else if (engine === 'docx') {
-        currentDocxZoom = 1.0;
-        const w = document.getElementById('docxWrapper');
-        if (w) w.style.transform = 'scale(1)';
-        const lbl = document.getElementById('viewerZoomLabel');
-        if (lbl) lbl.innerText = '100%';
-    } else {
-        // IMAGEN 1:1
-        imgScale = 1.0;
-        imgPosX = 0;
-        imgPosY = 0;
-        updateImageTransform();
-        const lbl = document.getElementById('viewerZoomLabel');
-        if (lbl) lbl.innerText = '100%';
-        const container = document.getElementById('imageContainer');
-        if (container) container.style.cursor = 'grab';
+    // Modo 1:1 — TAMAÑO REAL EN PÍXELES ORIGINALES
+    isImageNatural1to1 = true;
+    imgScale = 1.0;
+    imgPosX = 0;
+    imgPosY = 0;
+    const img = document.getElementById('viewerImage');
+    if (img) {
+        img.style.maxWidth = 'none';
+        img.style.maxHeight = 'none';
+        img.style.width = 'auto';
+        img.style.height = 'auto';
+        img.style.objectFit = 'none';
     }
+    updateImageTransform();
+    const lbl = document.getElementById('viewerZoomLabel');
+    if (lbl) lbl.innerText = '1:1 (Real)';
+    const container = document.getElementById('imageContainer');
+    if (container) container.style.cursor = 'grab';
+    const st = document.getElementById('viewerStatusInfo');
+    if (st) st.innerText = '✨ Tamaño Real 1:1 (' + (img ? (img.naturalWidth + 'x' + img.naturalHeight + 'px') : '100%') + ') — Arrastra con el mouse para explorar';
 }
 
 function viewerZoomFit() {
-    const engine = getActiveViewerEngine();
-    if (engine === 'pdf') {
-        currentPdfZoom = 1.0;
-        const lbl = document.getElementById('viewerZoomLabel');
-        if (lbl) lbl.innerText = '100%';
-        queuePdfPage(currentPdfPage);
-    } else if (engine === 'docx') {
-        currentDocxZoom = 1.0;
-        const w = document.getElementById('docxWrapper');
-        if (w) w.style.transform = 'scale(1)';
-        const lbl = document.getElementById('viewerZoomLabel');
-        if (lbl) lbl.innerText = '100%';
-    } else {
-        // IMAGEN: Ajustar completo
-        imgScale = 1.0;
-        imgPosX = 0;
-        imgPosY = 0;
-        imgRotation = 0;
-        updateImageTransform();
-        const lbl = document.getElementById('viewerZoomLabel');
-        if (lbl) lbl.innerText = '100%';
-        const container = document.getElementById('imageContainer');
-        if (container) container.style.cursor = 'grab';
-        const img = document.getElementById('viewerImage');
-        if (img) {
-            img.style.maxWidth = '92%';
-            img.style.maxHeight = '92%';
-            img.style.objectFit = 'contain';
-        }
+    // MODO AJUSTAR — AJUSTE AUTOMÁTICO COMPLETO A LA PANTALLA
+    isImageNatural1to1 = false;
+    imgScale = 1.0;
+    imgPosX = 0;
+    imgPosY = 0;
+    imgRotation = 0;
+    const img = document.getElementById('viewerImage');
+    if (img) {
+        img.style.maxWidth = '92%';
+        img.style.maxHeight = '92%';
+        img.style.width = 'auto';
+        img.style.height = 'auto';
+        img.style.objectFit = 'contain';
     }
+    updateImageTransform();
+    const lbl = document.getElementById('viewerZoomLabel');
+    if (lbl) lbl.innerText = '100%';
+    const container = document.getElementById('imageContainer');
+    if (container) container.style.cursor = 'grab';
+    const st = document.getElementById('viewerStatusInfo');
+    if (st) st.innerText = '✨ Imagen Reajustada al 100% (Ajuste Perfecto a Pantalla)';
 }
 
 function viewerRotate() {
-    const engine = getActiveViewerEngine();
-    if (engine === 'pdf') {
-        currentPdfRotation = (currentPdfRotation + 90) % 360;
-        queuePdfPage(currentPdfPage);
-    } else {
-        // IMAGEN
-        imgRotation = (imgRotation + 90) % 360;
-        updateImageTransform();
-    }
+    imgRotation = (imgRotation + 90) % 360;
+    updateImageTransform();
+    const st = document.getElementById('viewerStatusInfo');
+    if (st) st.innerText = '✨ Imagen Rotada 90° (' + imgRotation + '° Total)';
 }
 
 /* ── ELIMINACIÓN DE ARCHIVO (ELEGANTE CON MODAL Y AJAX) ── */
