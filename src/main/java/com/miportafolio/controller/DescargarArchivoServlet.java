@@ -10,13 +10,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.*;
-import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 
 /**
  * DescargarArchivoServlet — sirve archivos para DESCARGA exclusiva (Attachment).
@@ -53,20 +48,29 @@ public class DescargarArchivoServlet extends HttpServlet {
         String contentType   = ArchivoVisualizarServlet.detectarMime(nombreArchivo.toLowerCase());
         String encodedName   = URLEncoder.encode(nombreArchivo, StandardCharsets.UTF_8).replace("+", "%20");
 
-        // 1. Si el archivo está en Supabase Storage (URL pública), hacer streaming como attachment
+        // 1. Si el archivo está en Supabase Storage (URL pública), redirigir directamente al CDN de Supabase con descarga forzada
         if (archivo.getUrlArchivo() != null && archivo.getUrlArchivo().startsWith("http")) {
-            boolean streamed = streamDescargaRemota(archivo.getUrlArchivo(), contentType, nombreArchivo, encodedName, res);
-            if (streamed) return;
-            // Fallback con parámetro de descarga de Supabase
-            String fallbackUrl = archivo.getUrlArchivo();
-            if (!fallbackUrl.contains("?")) fallbackUrl += "?download=" + encodedName;
-            res.sendRedirect(fallbackUrl);
+            String downloadUrl = archivo.getUrlArchivo();
+            if (!downloadUrl.contains("?")) downloadUrl += "?download=" + encodedName;
+            res.setHeader("Cache-Control", "public, max-age=86400");
+            res.sendRedirect(downloadUrl);
             return;
         }
 
-        // 2. Buscar fichero físico local
+        // 2. Buscar fichero físico local (con respaldo en Supabase)
         File f = resolverFicheroLocal(archivo.getUrlArchivo());
         if (f == null || !f.exists() || !f.isFile()) {
+            if (archivo.getUrlArchivo() != null && !archivo.getUrlArchivo().isBlank()
+                    && com.miportafolio.config.SupabaseConfig.isConfigured()) {
+                String supabaseUrl = com.miportafolio.config.SupabaseConfig.getUrl()
+                        + "/storage/v1/object/public/"
+                        + com.miportafolio.config.SupabaseConfig.getBucket()
+                        + "/" + archivo.getUrlArchivo()
+                        + "?download=" + encodedName;
+                res.setHeader("Cache-Control", "public, max-age=86400");
+                res.sendRedirect(supabaseUrl);
+                return;
+            }
             res.sendError(HttpServletResponse.SC_NOT_FOUND, "Fichero físico no existe");
             return;
         }
@@ -106,37 +110,6 @@ public class DescargarArchivoServlet extends HttpServlet {
             if (c.exists() && c.isFile()) return c;
         }
         return null;
-    }
-
-    private boolean streamDescargaRemota(String remoteUrl, String contentType, String nombreArchivo, String encoded, HttpServletResponse res) {
-        try {
-            HttpClient client = HttpClient.newBuilder()
-                    .followRedirects(HttpClient.Redirect.ALWAYS)
-                    .connectTimeout(Duration.ofSeconds(10))
-                    .build();
-
-            HttpRequest request = HttpRequest.newBuilder(URI.create(remoteUrl))
-                    .timeout(Duration.ofSeconds(30))
-                    .GET()
-                    .build();
-
-            HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                res.setContentType(contentType);
-                res.setHeader("Content-Disposition",
-                        "attachment; filename=\"" + nombreArchivo + "\"; filename*=UTF-8''" + encoded);
-                res.setHeader("X-Content-Type-Options", "nosniff");
-
-                try (InputStream in = response.body(); OutputStream out = res.getOutputStream()) {
-                    in.transferTo(out);
-                    out.flush();
-                }
-                return true;
-            }
-        } catch (Exception e) {
-            System.err.println("[Descargar] Aviso en streaming remoto (" + remoteUrl + "): " + e.getMessage());
-        }
-        return false;
     }
 
     private int resolverIdDesdeUrl(HttpServletRequest req) {

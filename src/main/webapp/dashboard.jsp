@@ -5,6 +5,11 @@
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.ArrayList" %>
 <%
+    /* ── Anti-caché estricto para actualizaciones inmediatas en Render ── */
+    response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    response.setHeader("Pragma", "no-cache");
+    response.setDateHeader("Expires", 0);
+
     /* ── Datos inyectados por ArchivoServlet ──────────── */
     Usuario  usuario      = (Usuario)  request.getAttribute("usuario");
     boolean  esAdmin      = Boolean.TRUE.equals(request.getAttribute("esAdmin"));
@@ -1146,7 +1151,11 @@
                     <div class="empty-slot">&#128237; Sin material de clase registrado</div>
                 <% } else { for (Archivo arc : matList) {
                     String urlDown = ctx + "/archivos/descargar/" + arc.getId();
-                    String urlDirecta = (arc.getUrlArchivo() != null && arc.getUrlArchivo().startsWith("http")) ? arc.getUrlArchivo() : (ctx + "/archivos/ver/" + arc.getId());
+                    String urlDirecta = (arc.getUrlArchivo() != null && arc.getUrlArchivo().startsWith("http"))
+                            ? arc.getUrlArchivo()
+                            : (arc.getUrlArchivo() != null && !arc.getUrlArchivo().isBlank()
+                                ? (com.miportafolio.config.SupabaseConfig.getUrl() + "/storage/v1/object/public/" + com.miportafolio.config.SupabaseConfig.getBucket() + "/" + arc.getUrlArchivo())
+                                : (ctx + "/archivos/ver/" + arc.getId()));
                     String safeTitulo = arc.getTitulo() != null ? arc.getTitulo().replace("'", "\\'").replace("\"", "&quot;") : "Material";
                     String safeNombre = arc.getNombreArchivo() != null ? arc.getNombreArchivo().replace("'", "\\'").replace("\"", "&quot;") : "";
                     String tipoDoc = arc.getTipoVisualizador();
@@ -1175,7 +1184,11 @@
                     <div class="empty-slot">&#128237; Sin tareas desarrolladas registradas aún</div>
                 <% } else { for (Archivo arc : tarList) {
                     String urlDown = ctx + "/archivos/descargar/" + arc.getId();
-                    String urlDirecta = (arc.getUrlArchivo() != null && arc.getUrlArchivo().startsWith("http")) ? arc.getUrlArchivo() : (ctx + "/archivos/ver/" + arc.getId());
+                    String urlDirecta = (arc.getUrlArchivo() != null && arc.getUrlArchivo().startsWith("http"))
+                            ? arc.getUrlArchivo()
+                            : (arc.getUrlArchivo() != null && !arc.getUrlArchivo().isBlank()
+                                ? (com.miportafolio.config.SupabaseConfig.getUrl() + "/storage/v1/object/public/" + com.miportafolio.config.SupabaseConfig.getBucket() + "/" + arc.getUrlArchivo())
+                                : (ctx + "/archivos/ver/" + arc.getId()));
                     String safeTitulo = arc.getTitulo() != null ? arc.getTitulo().replace("'", "\\'").replace("\"", "&quot;") : "Tarea";
                     String safeNombre = arc.getNombreArchivo() != null ? arc.getNombreArchivo().replace("'", "\\'").replace("\"", "&quot;") : "";
                     String tipoDoc = arc.getTipoVisualizador();

@@ -73,6 +73,17 @@ public class ArchivoVisualizarServlet extends HttpServlet {
         // 2. Buscar fichero físico local en las rutas posibles (despliegue local y Render)
         File f = resolverFicheroLocal(archivo.getUrlArchivo());
         if (f == null || !f.exists()) {
+            if (archivo.getUrlArchivo() != null && !archivo.getUrlArchivo().isBlank()
+                    && com.miportafolio.config.SupabaseConfig.isConfigured()) {
+                String supabaseUrl = com.miportafolio.config.SupabaseConfig.getUrl()
+                        + "/storage/v1/object/public/"
+                        + com.miportafolio.config.SupabaseConfig.getBucket()
+                        + "/" + archivo.getUrlArchivo();
+                res.setHeader("Access-Control-Allow-Origin", "*");
+                res.setHeader("Cache-Control", "public, max-age=86400");
+                res.sendRedirect(supabaseUrl);
+                return;
+            }
             res.sendError(HttpServletResponse.SC_NOT_FOUND, "Fichero físico no encontrado");
             return;
         }
