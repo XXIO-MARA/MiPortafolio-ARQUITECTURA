@@ -1151,11 +1151,12 @@
                     <div class="empty-slot">&#128237; Sin material de clase registrado</div>
                 <% } else { for (Archivo arc : matList) {
                     String urlDown = ctx + "/archivos/descargar/" + arc.getId();
+                    String urlVer = ctx + "/archivos/ver/" + arc.getId();
                     String urlDirecta = (arc.getUrlArchivo() != null && arc.getUrlArchivo().startsWith("http"))
                             ? arc.getUrlArchivo()
                             : (arc.getUrlArchivo() != null && !arc.getUrlArchivo().isBlank()
                                 ? (com.miportafolio.config.SupabaseConfig.getUrl() + "/storage/v1/object/public/" + com.miportafolio.config.SupabaseConfig.getBucket() + "/" + arc.getUrlArchivo())
-                                : (ctx + "/archivos/ver/" + arc.getId()));
+                                : urlVer);
                     String safeTitulo = arc.getTitulo() != null ? arc.getTitulo().replace("'", "\\'").replace("\"", "&quot;") : "Material";
                     String safeNombre = arc.getNombreArchivo() != null ? arc.getNombreArchivo().replace("'", "\\'").replace("\"", "&quot;") : "";
                     String tipoDoc = arc.getTipoVisualizador();
@@ -1167,8 +1168,8 @@
                         <div class="doc-desc"><%= arc.getDescripcion() %></div>
                         <div class="doc-actions">
                             <a href="<%= urlDown %>" class="btn-down" target="_blank" title="Descargar archivo a tu equipo">&#128229; Descargar</a>
-                            <button type="button" class="btn-view" onclick="openDocModal('<%= urlDirecta %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
-                            <a href="<%= urlDirecta %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
+                            <button type="button" class="btn-view" onclick="openDocModal('<%= urlVer %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
+                            <a href="<%= urlVer %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
                             <button type="button" class="btn-del" onclick="abrirConfirmarEliminar(<%= arc.getId() %>, '<%= safeTitulo %>', <%= s %>, <%= esAdmin %>)" title="Eliminar este archivo">&#128465;&#65039; Eliminar</button>
                         </div>
                     </div>
@@ -1184,11 +1185,12 @@
                     <div class="empty-slot">&#128237; Sin tareas desarrolladas registradas aún</div>
                 <% } else { for (Archivo arc : tarList) {
                     String urlDown = ctx + "/archivos/descargar/" + arc.getId();
+                    String urlVer = ctx + "/archivos/ver/" + arc.getId();
                     String urlDirecta = (arc.getUrlArchivo() != null && arc.getUrlArchivo().startsWith("http"))
                             ? arc.getUrlArchivo()
                             : (arc.getUrlArchivo() != null && !arc.getUrlArchivo().isBlank()
                                 ? (com.miportafolio.config.SupabaseConfig.getUrl() + "/storage/v1/object/public/" + com.miportafolio.config.SupabaseConfig.getBucket() + "/" + arc.getUrlArchivo())
-                                : (ctx + "/archivos/ver/" + arc.getId()));
+                                : urlVer);
                     String safeTitulo = arc.getTitulo() != null ? arc.getTitulo().replace("'", "\\'").replace("\"", "&quot;") : "Tarea";
                     String safeNombre = arc.getNombreArchivo() != null ? arc.getNombreArchivo().replace("'", "\\'").replace("\"", "&quot;") : "";
                     String tipoDoc = arc.getTipoVisualizador();
@@ -1200,8 +1202,8 @@
                         <div class="doc-desc"><%= arc.getDescripcion() %></div>
                         <div class="doc-actions">
                             <a href="<%= urlDown %>" class="btn-down" style="border-color:#ff007f;color:#ff66b2;" target="_blank" title="Descargar tarea a tu equipo">&#128229; Descargar</a>
-                            <button type="button" class="btn-view" style="border-color:#ff007f;color:#ff80df;" onclick="openDocModal('<%= urlDirecta %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
-                            <a href="<%= urlDirecta %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
+                            <button type="button" class="btn-view" style="border-color:#ff007f;color:#ff80df;" onclick="openDocModal('<%= urlVer %>','<%= safeTitulo %>','<%= tipoDoc %>','<%= urlDown %>','<%= safeNombre %>')" title="Ver en visor integrado"><%= iconoVer %> <%= etiquetaVer %></button>
+                            <a href="<%= urlVer %>" target="_blank" class="btn-down" style="padding:7px 11px;border-color:#00f3ff;color:#00f3ff;" title="Abrir en pestaña nueva directa">&#8599;&#65039; Pestaña Nueva</a>
                             <button type="button" class="btn-del" onclick="abrirConfirmarEliminar(<%= arc.getId() %>, '<%= safeTitulo %>', <%= s %>, <%= esAdmin %>)" title="Eliminar esta tarea">&#128465;&#65039; Eliminar</button>
                         </div>
                     </div>
@@ -2503,6 +2505,22 @@ function loadImageDocument(url) {
 function updateImageTransform() {
     const img = document.getElementById('viewerImage');
     if (img) {
+        img.style.transformOrigin = 'center center';
+        if (isImageNatural1to1) {
+            img.style.maxWidth = 'none';
+            img.style.maxHeight = 'none';
+            img.style.width = 'auto';
+            img.style.height = 'auto';
+            img.style.objectFit = 'none';
+        } else if (imgScale > 1.0) {
+            // Permitir que la imagen se expanda libremente más allá del contenedor al hacer zoom
+            img.style.maxWidth = 'none';
+            img.style.maxHeight = 'none';
+        } else {
+            img.style.maxWidth = '92%';
+            img.style.maxHeight = '92%';
+            img.style.objectFit = 'contain';
+        }
         img.style.transform = `translate(${imgPosX}px, ${imgPosY}px) scale(${imgScale}) rotate(${imgRotation}deg)`;
     }
 }
@@ -2637,11 +2655,6 @@ function viewerSwitchToIframe() {
 /* ── CONTROLES INTERACTIVOS DE IMAGEN (ZOOM, 1:1, AJUSTAR Y ROTAR) ── */
 function viewerZoomIn() {
     isImageNatural1to1 = false;
-    const img = document.getElementById('viewerImage');
-    if (img) {
-        img.style.maxWidth = '92%';
-        img.style.maxHeight = '92%';
-    }
     if (imgScale < 5.0) {
         imgScale = Math.min(5.0, Math.round((imgScale + 0.25) * 100) / 100);
         updateImageTransform();
@@ -2656,11 +2669,6 @@ function viewerZoomIn() {
 
 function viewerZoomOut() {
     isImageNatural1to1 = false;
-    const img = document.getElementById('viewerImage');
-    if (img) {
-        img.style.maxWidth = '92%';
-        img.style.maxHeight = '92%';
-    }
     if (imgScale > 0.25) {
         imgScale = Math.max(0.25, Math.round((imgScale - 0.25) * 100) / 100);
         if (imgScale <= 1.0) {
@@ -2683,19 +2691,12 @@ function viewerZoomReset() {
     imgScale = 1.0;
     imgPosX = 0;
     imgPosY = 0;
-    const img = document.getElementById('viewerImage');
-    if (img) {
-        img.style.maxWidth = 'none';
-        img.style.maxHeight = 'none';
-        img.style.width = 'auto';
-        img.style.height = 'auto';
-        img.style.objectFit = 'none';
-    }
     updateImageTransform();
     const lbl = document.getElementById('viewerZoomLabel');
     if (lbl) lbl.innerText = '1:1 (Real)';
     const container = document.getElementById('imageContainer');
     if (container) container.style.cursor = 'grab';
+    const img = document.getElementById('viewerImage');
     const st = document.getElementById('viewerStatusInfo');
     if (st) st.innerText = '✨ Tamaño Real 1:1 (' + (img ? (img.naturalWidth + 'x' + img.naturalHeight + 'px') : '100%') + ') — Arrastra con el mouse para explorar';
 }

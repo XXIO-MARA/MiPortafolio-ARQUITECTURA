@@ -72,12 +72,14 @@ public class StorageService {
 
             String uploadEndpoint = baseUrl + "/storage/v1/object/" + bucket + "/" + serverName;
 
+            String mimeType = com.miportafolio.controller.ArchivoVisualizarServlet.detectarMime(serverName);
+
             java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
                     .uri(java.net.URI.create(uploadEndpoint))
                     .header("Authorization", "Bearer " + anonKey)
                     .header("apikey", anonKey)
-                    .header("Content-Type", "application/octet-stream")
+                    .header("Content-Type", mimeType)
                     .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(bytes))
                     .build();
 

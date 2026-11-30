@@ -60,47 +60,75 @@ public class ArchivoVisualizarServlet extends HttpServlet {
         String contentType   = detectarMime(nombreArchivo.toLowerCase());
         String encoded       = URLEncoder.encode(nombreArchivo, StandardCharsets.UTF_8).replace("+", "%20");
 
-        // 1. Si el archivo está en Supabase Storage (URL pública), REDIRIGIR INMEDIATAMENTE
-        // Esto permite que el navegador descargue la imagen/documento a máxima velocidad
-        // directamente desde el CDN de Supabase con caché HTTP/2 (en menos de 50ms)
+        // Configurar cabeceras universales para visualización INLINE en navegador
+        // IMPORTANTE: Se fuerza siempre Content-Disposition: inline y el Content-Type exacto
+        // (application/pdf, image/png, etc.) para que el PDF o imagen NUNCA se descargue a disco
+        // y se visualice 100% DENTRO del modal del portafolio.
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "*");
+        res.setHeader("Content-Disposition", "inline; filename=\"" + nombreArchivo + "\"; filename*=UTF-8''" + encoded);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Cache-Control", "public, max-age=86400");
+        res.setContentType(contentType);
+
+        // 1. Obtener flujo de datos (desde Supabase Storage o desde disco local)
+        InputStream in = null;
+
         if (archivo.getUrlArchivo() != null && archivo.getUrlArchivo().startsWith("http")) {
-            res.setHeader("Access-Control-Allow-Origin", "*");
-            res.setHeader("Cache-Control", "public, max-age=86400");
-            res.sendRedirect(archivo.getUrlArchivo());
-            return;
+            try {
+                java.net.URL url = new java.net.URI(archivo.getUrlArchivo()).toURL();
+                java.net.URLConnection conn = url.openConnection();
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(20000);
+                in = conn.getInputStream();
+                long len = conn.getContentLengthLong();
+                if (len > 0) res.setContentLengthLong(len);
+            } catch (Exception e) {
+                System.err.println("[VISOR] Error al obtener desde Supabase HTTP: " + e.getMessage());
+            }
         }
 
-        // 2. Buscar fichero físico local en las rutas posibles (despliegue local y Render)
-        File f = resolverFicheroLocal(archivo.getUrlArchivo());
-        if (f == null || !f.exists()) {
-            if (archivo.getUrlArchivo() != null && !archivo.getUrlArchivo().isBlank()
-                    && com.miportafolio.config.SupabaseConfig.isConfigured()) {
+        // 2. Si no es URL HTTP o falló, buscar fichero físico local
+        if (in == null) {
+            File f = resolverFicheroLocal(archivo.getUrlArchivo());
+            if (f != null && f.exists() && f.isFile()) {
+                res.setContentLengthLong(f.length());
+                in = new FileInputStream(f);
+            }
+        }
+
+        // 3. Fallback a Supabase Storage público si solo teníamos el UUID
+        if (in == null && archivo.getUrlArchivo() != null && !archivo.getUrlArchivo().isBlank()
+                && com.miportafolio.config.SupabaseConfig.isConfigured()) {
+            try {
                 String supabaseUrl = com.miportafolio.config.SupabaseConfig.getUrl()
                         + "/storage/v1/object/public/"
                         + com.miportafolio.config.SupabaseConfig.getBucket()
                         + "/" + archivo.getUrlArchivo();
-                res.setHeader("Access-Control-Allow-Origin", "*");
-                res.setHeader("Cache-Control", "public, max-age=86400");
-                res.sendRedirect(supabaseUrl);
-                return;
+                java.net.URL url = new java.net.URI(supabaseUrl).toURL();
+                java.net.URLConnection conn = url.openConnection();
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(20000);
+                in = conn.getInputStream();
+                long len = conn.getContentLengthLong();
+                if (len > 0) res.setContentLengthLong(len);
+            } catch (Exception e) {
+                System.err.println("[VISOR] Fallback a Supabase falló: " + e.getMessage());
             }
+        }
+
+        if (in == null) {
             res.sendError(HttpServletResponse.SC_NOT_FOUND, "Fichero físico no encontrado");
             return;
         }
 
-        res.setContentType(contentType);
-        res.setContentLengthLong(f.length());
-        res.setHeader("Content-Disposition",
-                "inline; filename=\"" + nombreArchivo + "\"; filename*=UTF-8''" + encoded);
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Cache-Control", "public, max-age=3600");
-
-        // Streaming con búfer eficiente
-        try (InputStream in  = new BufferedInputStream(new FileInputStream(f));
+        // 4. Streaming con búfer eficiente al navegador (para renderizado progresivo inmediato)
+        try (InputStream bin = new BufferedInputStream(in);
              OutputStream out = res.getOutputStream()) {
-            byte[] buf = new byte[16384];
+            byte[] buf = new byte[32768];
             int read;
-            while ((read = in.read(buf)) != -1) {
+            while ((read = bin.read(buf)) != -1) {
                 out.write(buf, 0, read);
             }
             out.flush();
