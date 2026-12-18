@@ -16,8 +16,9 @@ RUN rm -rf /usr/local/tomcat/webapps/*
 # Copiar el artefacto WAR generado como ROOT.war para acceso directo en http://localhost:8080/
 COPY --from=build /app/target/MiPortafolio.war /usr/local/tomcat/webapps/ROOT.war
 
-# Directorio para subida de archivos
-RUN mkdir -p /usr/local/tomcat/uploads
+# Directorio para subida de archivos y límite de memoria seguro para Render (512 MB)
+RUN mkdir -p /usr/local/tomcat/uploads /tmp/miportafolio
+ENV JAVA_OPTS="-Xms128m -Xmx320m -XX:+UseG1GC"
 
 EXPOSE 8080
-CMD ["sh", "-c", "sed -i \"s/port=\\\"8080\\\"/port=\\\"${PORT:-8080}\\\"/g\" /usr/local/tomcat/conf/server.xml && catalina.sh run"]
+CMD ["sh", "-c", "sed -i \"s/port=\\\"8080\\\"/port=\\\"${PORT:-8080}\\\" maxSwallowSize=\\\"-1\\\" connectionTimeout=\\\"60000\\\"/g\" /usr/local/tomcat/conf/server.xml && catalina.sh run"]

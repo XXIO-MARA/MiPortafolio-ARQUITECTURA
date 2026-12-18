@@ -893,6 +893,10 @@
 <%-- ── ALERTAS ──────────────────────────────────────────── --%>
 <% if ("upload_ok".equals(msg)) { %>
     <div class="alert-top alert-ok">&#10003; DOCUMENTO PUBLICADO CON ÉXITO Y REGISTRADO EN EL PORTAFOLIO.</div>
+<% } else if ("file_too_large".equals(msg)) { %>
+    <div class="alert-top alert-del">&#9888;&#65039; EL ARCHIVO SUPERA EL LÍMITE MÁXIMO DE 50 MB EN LA NUBE. COMPRIME TU PROYECTO SIN CARPETAS PESADAS (target/, node_modules/) E INTENTA DE NUEVO.</div>
+<% } else if ("upload_err".equals(msg)) { %>
+    <div class="alert-top alert-del">&#9888;&#65039; NO SE PUDO REGISTRAR EL ARCHIVO EN BASE DE DATOS. VERIFICA TU CONEXIÓN E INTENTA DE NUEVO.</div>
 <% } else if ("del_ok".equals(msg)) { %>
     <div class="alert-top alert-del">&#10003; REGISTRO Y ARCHIVO ELIMINADOS CORRECTAMENTE.</div>
 <% } else if ("perfil_actualizado".equals(msg)) { %>
@@ -1068,16 +1072,16 @@
             <div class="console-title">&#10133; PUBLICAR MATERIAL O TAREA</div>
             <span class="neon-sub">// TRANSMISIÓN EN VIVO A BASE DE DATOS</span>
         </div>
-        <form action="<%= ctx %>/clases/crear" method="POST" enctype="multipart/form-data">
+        <form id="uploadForm" action="<%= ctx %>/clases/crear" method="POST" enctype="multipart/form-data" onsubmit="return subirArchivoInteligente(event)">
             <div class="form-grid">
                 <div>
                     <label style="font-size:11px;font-family:'Fira Code',monospace;color:#d884ff;display:block;margin-bottom:5px;font-weight:700;">SEMANA ACADÉMICA (N° o texto):</label>
                     <input type="text" name="semana" id="formSemanaInput" class="cyber-input"
-                           placeholder="Ej: 1, 2, 3 o Semana 1" value="1" required>
+                           placeholder="Ej: 1, 2, 3 o Semana 16" value="<%= initialSemana %>" required>
                 </div>
                 <div>
                     <label style="font-size:11px;font-family:'Fira Code',monospace;color:#d884ff;display:block;margin-bottom:5px;font-weight:700;">TÍTULO DEL TEMA / TAREA:</label>
-                    <input type="text" name="titulo" class="cyber-input"
+                    <input type="text" name="titulo" id="formTituloInput" class="cyber-input"
                            placeholder="Escribe el tema o título que dictó el Ingeniero..." required>
                 </div>
             </div>
@@ -1085,22 +1089,37 @@
                 <label style="font-size:11px;font-family:'Fira Code',monospace;color:#d884ff;display:block;margin-bottom:5px;font-weight:700;">CLASIFICACIÓN DEL ARCHIVO:</label>
                 <div class="type-selector">
                     <label class="radio-btn-label"><input type="radio" name="tipo" value="MATERIAL" checked> &#128218; Material de Clase (Teoría / Diapositivas)</label>
-                    <label class="radio-btn-label"><input type="radio" name="tipo" value="TAREA"> &#128221; Tarea Desarrollada (Práctica / Informe)</label>
+                    <label class="radio-btn-label"><input type="radio" name="tipo" value="TAREA"> &#128221; Tarea Desarrollada (Práctica / Proyecto)</label>
                 </div>
             </div>
             <div style="margin-top:14px;">
                 <label style="font-size:11px;font-family:'Fira Code',monospace;color:#d884ff;display:block;margin-bottom:5px;font-weight:700;">DESCRIPCIÓN DEL CONTENIDO:</label>
-                <textarea name="descripcion" rows="2" class="cyber-textarea"
+                <textarea name="descripcion" id="formDescInput" rows="2" class="cyber-textarea"
                           placeholder="Resumen del material o solución de la tarea..." required></textarea>
             </div>
             <div class="cyber-dropzone" onclick="document.getElementById('fileInput').click();">
                 <div class="dropzone-icon">&#128228;</div>
                 <div class="dropzone-text" id="dropzoneText">Haz clic aquí para seleccionar tu archivo</div>
-                <div class="dropzone-sub">Formatos aceptados: PDF, Word (.docx), PPTX, ZIP, Imágenes</div>
+                <div class="dropzone-sub">Formatos aceptados: PDF, Word (.docx), PPTX, ZIP, RAR, Imágenes (Máx. 50 MB)</div>
                 <input type="file" id="fileInput" name="archivo" style="display:none;"
-                       onchange="document.getElementById('dropzoneText').innerText='&#10003; Archivo preparado: '+this.files[0].name;" required>
+                       onchange="prepararArchivoSubida(this);" required>
             </div>
-            <button type="submit" class="submit-btn">&#128190; GUARDAR Y PUBLICAR EN EL PORTAFOLIO</button>
+
+            <!-- Aviso instantáneo si supera 50 MB o falla -->
+            <div id="uploadSizeWarning" style="display:none; margin-top:12px; padding:12px 16px; border-radius:10px; background:rgba(255,0,85,0.16); border:1px solid #ff0055; color:#ff99bb; font-family:'Fira Code',monospace; font-size:12px; line-height:1.5;"></div>
+
+            <!-- Barra de progreso de subida directa a la nube -->
+            <div id="uploadProgressBox" style="display:none; margin-top:12px; padding:12px 16px; border-radius:10px; background:rgba(0,243,255,0.08); border:1px solid #00f3ff;">
+                <div style="display:flex; justify-content:space-between; font-family:'Fira Code',monospace; font-size:11px; color:#00f3ff; margin-bottom:6px; font-weight:700;">
+                    <span id="uploadProgressStatus">&#128640; Subiendo archivo directo a la nube...</span>
+                    <span id="uploadProgressPct">0%</span>
+                </div>
+                <div style="width:100%; height:10px; background:rgba(255,255,255,0.1); border-radius:6px; overflow:hidden;">
+                    <div id="uploadProgressFill" style="width:0%; height:100%; background:linear-gradient(90deg, #00f3ff, #ff007f); transition:width 0.15s ease;"></div>
+                </div>
+            </div>
+
+            <button type="submit" id="btnSubmitUpload" class="submit-btn">&#128190; GUARDAR Y PUBLICAR EN EL PORTAFOLIO</button>
         </form>
     </div>
     <% } %>
@@ -3161,6 +3180,184 @@ function initCard3DTilt() {
             card.style.transform = '';
         });
     });
+}
+
+/* ── SUBIDA DIRECTA INTELIGENTE (ANTI-502 & PROGRESO EN VIVO) ── */
+const SUPABASE_UP_URL    = '<%= com.miportafolio.config.SupabaseConfig.getUrl() %>';
+const SUPABASE_UP_BUCKET = '<%= com.miportafolio.config.SupabaseConfig.getBucket() %>';
+const SUPABASE_UP_KEY    = '<%= com.miportafolio.config.SupabaseConfig.getAnonKey() %>';
+const MAX_CLOUD_BYTES    = 50 * 1024 * 1024; // 50 MB límite de almacenamiento en nube
+let fallbackMultipartSubmit = false;
+
+function prepararArchivoSubida(input) {
+    const dzText = document.getElementById('dropzoneText');
+    const warnEl = document.getElementById('uploadSizeWarning');
+    if (warnEl) { warnEl.style.display = 'none'; warnEl.innerHTML = ''; }
+    if (!input || !input.files || !input.files[0]) return;
+
+    const file = input.files[0];
+    const mb = (file.size / (1024 * 1024)).toFixed(2);
+    if (dzText) {
+        dzText.innerText = '✓ Archivo preparado: ' + file.name + ' (' + mb + ' MB)';
+    }
+    if (file.size > MAX_CLOUD_BYTES && warnEl) {
+        warnEl.innerHTML = '&#9888;&#65039; <b>Archivo muy pesado (' + mb + ' MB):</b> El límite máximo por archivo en la nube es <b>50 MB</b>.<br>Sugerencia: antes de comprimir en .ZIP o .RAR, excluye carpetas generadas como <code>target/</code>, <code>build/</code>, <code>dist/</code> o <code>node_modules/</code>.';
+        warnEl.style.display = 'block';
+    }
+}
+
+function detectarMimeSubida(nombre) {
+    const n = (nombre || '').toLowerCase();
+    if (n.endsWith('.pdf'))  return 'application/pdf';
+    if (n.endsWith('.docx')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    if (n.endsWith('.doc'))  return 'application/msword';
+    if (n.endsWith('.pptx')) return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    if (n.endsWith('.ppt'))  return 'application/vnd.ms-powerpoint';
+    if (n.endsWith('.xlsx')) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (n.endsWith('.xls'))  return 'application/vnd.ms-excel';
+    if (n.endsWith('.png'))  return 'image/png';
+    if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+    if (n.endsWith('.webp')) return 'image/webp';
+    if (n.endsWith('.gif'))  return 'image/gif';
+    if (n.endsWith('.zip'))  return 'application/zip';
+    if (n.endsWith('.rar'))  return 'application/x-rar-compressed';
+    if (n.endsWith('.mp3'))  return 'audio/mpeg';
+    if (n.endsWith('.txt'))  return 'text/plain; charset=UTF-8';
+    return 'application/octet-stream';
+}
+
+function generarUuidSubida() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+    }
+    return 'up_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+}
+
+function enviarMetadataAlServidor(semanaVal, tituloVal, descVal, tipoVal, urlPublica, nombreOrig) {
+    const hiddenForm = document.createElement('form');
+    hiddenForm.method = 'POST';
+    hiddenForm.action = '<%= ctx %>/clases/crear';
+    hiddenForm.style.display = 'none';
+
+    const campos = {
+        semana: semanaVal,
+        titulo: tituloVal,
+        descripcion: descVal,
+        tipo: tipoVal,
+        urlSupabase: urlPublica,
+        nombreOriginal: nombreOrig
+    };
+    Object.keys(campos).forEach(k => {
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = k;
+        inp.value = campos[k];
+        hiddenForm.appendChild(inp);
+    });
+    document.body.appendChild(hiddenForm);
+    hiddenForm.submit();
+}
+
+function subirArchivoInteligente(event) {
+    if (fallbackMultipartSubmit) return true;
+    event.preventDefault();
+
+    const form      = document.getElementById('uploadForm');
+    const fileInput = document.getElementById('fileInput');
+    const warnEl    = document.getElementById('uploadSizeWarning');
+    const progBox   = document.getElementById('uploadProgressBox');
+    const progStat  = document.getElementById('uploadProgressStatus');
+    const progPct   = document.getElementById('uploadProgressPct');
+    const progFill  = document.getElementById('uploadProgressFill');
+    const submitBtn = document.getElementById('btnSubmitUpload');
+
+    if (warnEl) { warnEl.style.display = 'none'; warnEl.innerHTML = ''; }
+
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    if (!file) {
+        if (warnEl) {
+            warnEl.innerHTML = '&#9888;&#65039; Selecciona un archivo antes de publicar.';
+            warnEl.style.display = 'block';
+        }
+        return false;
+    }
+
+    const mb = (file.size / (1024 * 1024)).toFixed(2);
+    if (file.size > MAX_CLOUD_BYTES) {
+        if (warnEl) {
+            warnEl.innerHTML = '&#9888;&#65039; <b>No se puede subir (' + mb + ' MB):</b> Supera el máximo de <b>50 MB</b> por archivo.<br>Comprime tu proyecto eliminando carpetas pesadas como <code>target/</code>, <code>build/</code> o <code>node_modules/</code> para evitar errores de servidor.';
+            warnEl.style.display = 'block';
+        }
+        return false;
+    }
+
+    const semanaVal = (document.getElementById('formSemanaInput')?.value || '1').trim();
+    const tituloVal = (document.getElementById('formTituloInput')?.value || '').trim();
+    const descVal   = (document.getElementById('formDescInput')?.value || '').trim();
+    const tipoRadio = form ? form.querySelector('input[name="tipo"]:checked') : null;
+    const tipoVal   = tipoRadio ? tipoRadio.value : 'MATERIAL';
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '&#9203; SUBIENDO ARCHIVO (' + mb + ' MB)... NO CIERRES ESTA PESTAÑA';
+    }
+    if (progBox)  progBox.style.display = 'block';
+    if (progPct)  progPct.innerText = '0%';
+    if (progFill) progFill.style.width = '0%';
+
+    const cleanName  = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const serverName = generarUuidSubida() + '_' + cleanName;
+    const uploadUrl  = SUPABASE_UP_URL + '/storage/v1/object/' + SUPABASE_UP_BUCKET + '/' + encodeURIComponent(serverName);
+    const publicUrl  = SUPABASE_UP_URL + '/storage/v1/object/public/' + SUPABASE_UP_BUCKET + '/' + serverName;
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', uploadUrl, true);
+    xhr.setRequestHeader('apikey', SUPABASE_UP_KEY);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_UP_KEY);
+    xhr.setRequestHeader('Content-Type', detectarMimeSubida(file.name));
+
+    xhr.upload.onprogress = function(e) {
+        if (e.lengthComputable) {
+            const pct = Math.min(99, Math.round((e.loaded / e.total) * 100));
+            const loadedMb = (e.loaded / (1024 * 1024)).toFixed(1);
+            if (progPct)  progPct.innerText = pct + '%';
+            if (progFill) progFill.style.width = pct + '%';
+            if (progStat) progStat.innerHTML = '&#128640; Subiendo directo a Supabase (' + loadedMb + ' / ' + mb + ' MB)...';
+        }
+    };
+
+    xhr.onload = function() {
+        if (xhr.status === 200 || xhr.status === 201) {
+            if (progPct)  progPct.innerText = '100%';
+            if (progFill) progFill.style.width = '100%';
+            if (progStat) progStat.innerHTML = '&#9989; ¡Subida completa! Registrando en base de datos...';
+            enviarMetadataAlServidor(semanaVal, tituloVal, descVal, tipoVal, publicUrl, file.name);
+        } else if (xhr.status === 413 || (xhr.responseText && xhr.responseText.toLowerCase().includes('maximum allowed size'))) {
+            if (progBox) progBox.style.display = 'none';
+            if (warnEl) {
+                warnEl.innerHTML = '&#9888;&#65039; <b>Archivo rechazado por tamaño (' + mb + ' MB):</b> El almacenamiento en nube limita cada archivo a 50 MB.';
+                warnEl.style.display = 'block';
+            }
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '&#128190; GUARDAR Y PUBLICAR EN EL PORTAFOLIO';
+            }
+        } else {
+            // Respaldo al servlet tradicional si falló el endpoint directo
+            if (progStat) progStat.innerHTML = '&#128260; Reintentando vía servidor de respaldo...';
+            fallbackMultipartSubmit = true;
+            form.submit();
+        }
+    };
+
+    xhr.onerror = function() {
+        if (progStat) progStat.innerHTML = '&#128260; Reintentando vía servidor de respaldo...';
+        fallbackMultipartSubmit = true;
+        form.submit();
+    };
+
+    xhr.send(file);
+    return false;
 }
 
 /* ── LOADER 0→100% (RÁPIDO, FLUIDO Y SIN TRABARSE) ─────── */

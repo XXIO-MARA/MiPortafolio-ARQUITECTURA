@@ -3,20 +3,29 @@ package com.miportafolio.service;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.util.UUID;
 
 /**
  * StorageService — capa de servicio para gestión de archivos físicos.
  *
- * Centraliza toda la lógica de almacenamiento en disco para que los
- * servlets no tengan que manejar rutas ni UUIDs directamente.
+ * Centraliza toda la lógica de almacenamiento en disco y en Supabase Storage
+ * usando streaming directo desde archivo temporal para evitar consumo excesivo
+ * de memoria RAM (previniendo errores OOM / HTTP 502 en contenedores de nube).
  *
  * Directorio base: <contexto_web>/uploads/
  */
 public class StorageService {
+
+    private static final HttpClient SHARED_HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15))
+            .build();
 
     private final String uploadDir;
 
@@ -31,7 +40,9 @@ public class StorageService {
 
     /**
      * Guarda el fichero en Supabase Storage (permanente en la nube).
-     * Si no está disponible, lo guarda en el disco local como respaldo.
+     * Transmite directamente desde un archivo temporal para mantener mínimo
+     * el uso de RAM (compatible con contenedores Render de 512 MB).
+     * Si Supabase no está disponible, conserva el archivo en el disco local.
      *
      * @param inputStream   Datos del fichero
      * @param originalName  Nombre original (para conservar extensión)
@@ -43,48 +54,56 @@ public class StorageService {
         String cleanName = originalName != null ? originalName.replaceAll("[^a-zA-Z0-9._-]", "_") : "archivo";
         String serverName = UUID.randomUUID() + "_" + cleanName;
 
-        byte[] bytes = inputStream.readAllBytes();
+        Path tempFile = Files.createTempFile("portafolio_up_", "_" + cleanName);
+        boolean uploadedToCloud = false;
+        try {
+            Files.copy(inputStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
 
-        // 1. Intentar subir a Supabase Storage (nube permanente)
-        if (com.miportafolio.config.SupabaseConfig.isConfigured()) {
-            try {
-                String supabaseUrl = subirASupabase(bytes, serverName);
-                if (supabaseUrl != null && !supabaseUrl.isBlank()) {
-                    System.out.println("[STORAGE] Archivo subido exitosamente a Supabase: " + supabaseUrl);
-                    return supabaseUrl;
+            // 1. Intentar subir a Supabase Storage (nube permanente) vía streaming desde disco
+            if (com.miportafolio.config.SupabaseConfig.isConfigured()) {
+                try {
+                    String supabaseUrl = subirASupabase(tempFile, serverName);
+                    if (supabaseUrl != null && !supabaseUrl.isBlank()) {
+                        System.out.println("[STORAGE] Archivo subido exitosamente a Supabase: " + supabaseUrl);
+                        uploadedToCloud = true;
+                        return supabaseUrl;
+                    }
+                } catch (Exception e) {
+                    System.err.println("[STORAGE] Error al subir a Supabase (" + e.getMessage() + "), guardando en disco local.");
                 }
-            } catch (Exception e) {
-                System.err.println("[STORAGE] Error al subir a Supabase (" + e.getMessage() + "), guardando en disco local.");
+            }
+
+            // 2. Fallback: mover a disco local
+            Path destino = Path.of(uploadDir, serverName);
+            Files.move(tempFile, destino, StandardCopyOption.REPLACE_EXISTING);
+            return serverName;
+        } finally {
+            if (uploadedToCloud || Files.exists(tempFile)) {
+                try { Files.deleteIfExists(tempFile); } catch (Exception ignored) {}
             }
         }
-
-        // 2. Fallback: guardar en disco local
-        Path destino = Path.of(uploadDir, serverName);
-        Files.write(destino, bytes);
-        return serverName;
     }
 
-    private String subirASupabase(byte[] bytes, String serverName) {
+    private String subirASupabase(Path filePath, String serverName) {
         try {
             String baseUrl = com.miportafolio.config.SupabaseConfig.getUrl();
             String bucket = com.miportafolio.config.SupabaseConfig.getBucket();
             String anonKey = com.miportafolio.config.SupabaseConfig.getAnonKey();
 
             String uploadEndpoint = baseUrl + "/storage/v1/object/" + bucket + "/" + serverName;
-
             String mimeType = com.miportafolio.controller.ArchivoVisualizarServlet.detectarMime(serverName);
 
-            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
-            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+            HttpRequest request = HttpRequest.newBuilder()
                     .uri(java.net.URI.create(uploadEndpoint))
+                    .timeout(Duration.ofSeconds(120))
                     .header("Authorization", "Bearer " + anonKey)
                     .header("apikey", anonKey)
                     .header("Content-Type", mimeType)
-                    .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(bytes))
+                    .POST(HttpRequest.BodyPublishers.ofFile(filePath))
                     .build();
 
-            java.net.http.HttpResponse<String> response = client.send(request,
-                    java.net.http.HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = SHARED_HTTP_CLIENT.send(request,
+                    HttpResponse.BodyHandlers.ofString());
 
             if (response.statusCode() == 200 || response.statusCode() == 201) {
                 return baseUrl + "/storage/v1/object/public/" + bucket + "/" + serverName;
